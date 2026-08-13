@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { DollarSign, X, ShieldCheck, Download, RefreshCw, BarChart2, CheckCircle2, Smartphone, Gift, CreditCard } from 'lucide-react';
-import { PaymentRecord } from '../types';
+import { PaymentRecord, UserProfile } from '../types';
 
 interface RevenueReportModalProps {
+  currentUser?: UserProfile | null;
   isOpen: boolean;
   onClose: () => void;
 }
 
 export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
+  currentUser,
   isOpen,
   onClose,
 }) => {
@@ -38,9 +40,18 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
     fetch('/api/payments/report')
       .then((res) => {
         if (!res.ok) throw new Error('API unreachable');
+        const contentType = res.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+          throw new Error('Non-JSON response received from API');
+        }
         return res.json();
       })
-      .then((data) => setReportData(data))
+      .then((data) => {
+        if (!data || !data.summary || typeof data.summary.totalRevenueUSD !== 'number') {
+          throw new Error('Invalid summary structure in API response');
+        }
+        setReportData(data);
+      })
       .catch((err) => {
         console.warn('Failed to fetch revenue report from server (e.g. static host):', err);
         // Fallback report for static SPA deployments (AWS Amplify)
@@ -109,12 +120,36 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
   };
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && currentUser && (currentUser.role === 'admin' || currentUser.isAdmin)) {
       fetchReport();
     }
-  }, [isOpen]);
+  }, [isOpen, currentUser]);
 
   if (!isOpen) return null;
+
+  const isAdmin = currentUser && (currentUser.role === 'admin' || currentUser.isAdmin);
+
+  if (!isAdmin) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0D17]/90 backdrop-blur-md animate-fade-in">
+        <div className="relative w-full max-w-md bg-[#131525] border border-rose-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto">
+            <ShieldCheck className="w-6 h-6" />
+          </div>
+          <h3 className="text-lg font-bold text-white">Access Restricted</h3>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Revenue evidence and audited financial transaction ledgers are strictly reserved for signed-in Administrator accounts.
+          </p>
+          <button
+            onClick={onClose}
+            className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition-colors cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const handleDownloadCSV = () => {
     if (!reportData) return;
@@ -181,7 +216,7 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
                   Total Revenue
                 </span>
                 <span className="text-2xl font-black text-[#F2AF29]">
-                  ${reportData.summary.totalRevenueUSD.toFixed(2)}
+                  ${(reportData?.summary?.totalRevenueUSD ?? 0).toFixed(2)}
                 </span>
                 <span className="text-[9px] text-slate-500 block mt-0.5">USD Converted Funds</span>
               </div>
@@ -191,10 +226,10 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
                   Data Converted Money
                 </span>
                 <span className="text-2xl font-black text-emerald-400">
-                  ${(reportData.summary.bundleRevenueUSD || 0).toFixed(2)}
+                  ${(reportData?.summary?.bundleRevenueUSD ?? 0).toFixed(2)}
                 </span>
                 <span className="text-[9px] text-[#F2AF29] block mt-0.5 font-bold">
-                  {reportData.summary.totalMbConverted || 0} MB Liquidated
+                  {reportData?.summary?.totalMbConverted ?? 0} MB Liquidated
                 </span>
               </div>
 
@@ -203,7 +238,7 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
                   Completed Unlocks
                 </span>
                 <span className="text-2xl font-black text-white">
-                  {reportData.summary.totalTransactions}
+                  {reportData?.summary?.totalTransactions ?? 0}
                 </span>
                 <span className="text-[9px] text-slate-500 block mt-0.5">Total Accesses</span>
               </div>
@@ -215,15 +250,15 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
                 <div className="text-[10px] font-bold text-slate-300 space-y-0.5 pt-0.5">
                   <div className="flex items-center justify-between">
                     <span>Card:</span>
-                    <span className="text-white">{reportData.summary.breakdown?.cardCount || 0}</span>
+                    <span className="text-white">{reportData?.summary?.breakdown?.cardCount ?? 0}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Data Bundle:</span>
-                    <span className="text-[#F2AF29]">{reportData.summary.breakdown?.dataBundleCount || 0}</span>
+                    <span className="text-[#F2AF29]">{reportData?.summary?.breakdown?.dataBundleCount ?? 0}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Free Mode:</span>
-                    <span className="text-emerald-400">{reportData.summary.breakdown?.freeModeSponsoredCount || 0}</span>
+                    <span className="text-emerald-400">{reportData?.summary?.breakdown?.freeModeSponsoredCount ?? 0}</span>
                   </div>
                 </div>
               </div>

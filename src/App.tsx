@@ -890,11 +890,14 @@ export default function App() {
         />
       )}
 
-      {/* Revenue Evidence Report Modal */}
-      <RevenueReportModal
-        isOpen={isRevenueReportOpen}
-        onClose={() => setIsRevenueReportOpen(false)}
-      />
+      {/* Revenue Evidence Report Modal (Admin Only) */}
+      {user && (user.role === 'admin' || user.isAdmin) && (
+        <RevenueReportModal
+          currentUser={user}
+          isOpen={isRevenueReportOpen}
+          onClose={() => setIsRevenueReportOpen(false)}
+        />
+      )}
 
       {/* Admin Management Dashboard Modal */}
       {user && (

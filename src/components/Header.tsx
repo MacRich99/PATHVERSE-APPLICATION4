@@ -140,7 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Mobile Navigation & Actions (Shown on mobile when sidebar is hidden) */}
-        {user ? (
+        {user && (
           <div className="flex md:hidden items-center justify-end w-full gap-2">
             {/* AI Mentor Button Mobile */}
             {onOpenMentor && (
@@ -167,14 +167,6 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </button>
           </div>
-        ) : (
-          <button
-            onClick={onOpenRevenueReport}
-            className="flex md:hidden px-3.5 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 text-xs font-semibold items-center gap-1.5 hover:bg-emerald-900/60 transition-colors cursor-pointer"
-          >
-            <DollarSign className="w-3.5 h-3.5" />
-            <span>Revenue Evidence</span>
-          </button>
         )}
       </div>
     </header>
