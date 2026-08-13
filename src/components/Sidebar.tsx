@@ -195,7 +195,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <p className="text-xs font-bold text-white flex items-center gap-1">
                   <span>Admin Control Center</span>
                 </p>
-                <p className="text-[10px] text-emerald-300">Code 901821 Verified</p>
+                <p className="text-[10px] text-emerald-300">Authorized Admin</p>
               </div>
             </button>
           )}
@@ -226,18 +226,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Bottom Sidebar Footer */}
       <div className="p-4 border-t border-white/10 space-y-2.5">
-        <button
-          onClick={onOpenRevenueReport}
-          className="w-full px-3 py-2 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-900/60 transition-colors flex items-center justify-between text-xs font-semibold cursor-pointer"
-        >
-          <div className="flex items-center gap-2">
-            <DollarSign className="w-4 h-4 text-emerald-400" />
-            <span>Revenue Report</span>
-          </div>
-          <span className="text-[10px] font-mono bg-emerald-500/20 px-1.5 py-0.5 rounded text-emerald-300">
-            Hackathon
-          </span>
-        </button>
+        {(user.role === 'admin' || user.isAdmin) && (
+          <button
+            onClick={onOpenRevenueReport}
+            className="w-full px-3 py-2 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-900/60 transition-colors flex items-center justify-between text-xs font-semibold cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <DollarSign className="w-4 h-4 text-emerald-400" />
+              <span>Revenue Evidence</span>
+            </div>
+            <span className="text-[10px] font-mono bg-emerald-500/20 px-1.5 py-0.5 rounded text-emerald-300">
+              Admin Only
+            </span>
+          </button>
+        )}
 
         <button
           onClick={onSignOut}

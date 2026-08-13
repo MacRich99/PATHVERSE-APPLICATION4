@@ -304,7 +304,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
             <div>
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold uppercase tracking-wider">
-                  Verified Admin Passcode 901821
+                  Authorized Admin Session
                 </span>
                 <span className="text-xs text-slate-400 font-mono">
                   Admin: {currentUser.name}

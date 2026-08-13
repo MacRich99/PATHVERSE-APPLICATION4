@@ -100,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onOpenAdminDashboard}
                 className="px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-500/50 hover:bg-emerald-900/80 text-emerald-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer shadow-md"
               >
-                <span>Admin Panel (901821)</span>
+                <span>Admin Control Center</span>
               </button>
             )}
 

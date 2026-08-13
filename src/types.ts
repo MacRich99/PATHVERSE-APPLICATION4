@@ -105,7 +105,7 @@ export interface UserProfile {
   uniqueKey?: string; // Unique security key for login/verification (e.g. PV-KEY-9842-A7X9)
   emailVerified?: boolean; // Email address verification status
   isAdmin?: boolean; // Admin access status
-  adminCodeVerified?: boolean; // Verified with unique code 901821
+  adminCodeVerified?: boolean; // Verified with secret admin passcode
   status?: 'active' | 'suspended' | 'scholarship'; // Account status
   scholarshipGranted?: boolean;
   scholarshipReason?: string;

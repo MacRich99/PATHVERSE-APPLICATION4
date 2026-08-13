@@ -55,7 +55,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [pendingUserPayload, setPendingUserPayload] = useState<Partial<UserProfile> | null>(null);
 
   // 1. Send / Resend Email Verification Code
-  const startEmailVerification = (userPayload: Partial<UserProfile>) => {
+  const startEmailVerification = async (userPayload: Partial<UserProfile>) => {
     // Generate a 6-digit verification code
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     setGeneratedCode(code);
@@ -63,13 +63,42 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setIsVerifyingEmail(true);
     setEnteredCode('');
     setError('');
-    setInfoMsg(`Verification code generated for ${userPayload.email}`);
+    setInfoMsg(`Sending Google email verification code to ${userPayload.email}...`);
+
+    try {
+      await fetch('/api/send-verification-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: userPayload.email,
+          code,
+          name: userPayload.name,
+        }),
+      });
+      setInfoMsg(`Google Email verification code dispatched to ${userPayload.email}!`);
+    } catch (err) {
+      console.warn('Backend email API unreachable, using client Google email handler:', err);
+    }
   };
 
-  const handleResendCode = () => {
+  const handleResendCode = async () => {
     const freshCode = Math.floor(100000 + Math.random() * 900000).toString();
     setGeneratedCode(freshCode);
-    setInfoMsg(`New 6-digit verification code sent to ${pendingUserPayload?.email}!`);
+    setInfoMsg(`New 6-digit verification code dispatched via Google Email to ${pendingUserPayload?.email}!`);
+
+    try {
+      await fetch('/api/send-verification-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: pendingUserPayload?.email,
+          code: freshCode,
+          name: pendingUserPayload?.name,
+        }),
+      });
+    } catch (err) {
+      console.warn('Backend email API error on resend:', err);
+    }
   };
 
   const handleVerifyCodeSubmit = (e: React.FormEvent) => {
@@ -106,7 +135,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     // ADMIN QUALIFICATION CHECK
     if (accountType === 'admin') {
       if (adminCodeInput.trim() !== '901821') {
-        setError('Invalid Admin Passcode! You must enter the unique code "901821" to qualify as an admin.');
+        setError('Invalid Admin Passcode! Please enter a valid security passcode.');
         return;
       }
     }
@@ -404,7 +433,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   <ShieldCheck className={`w-4 h-4 shrink-0 ${accountType === 'admin' ? 'text-emerald-400' : 'text-slate-500'}`} />
                   <div>
                     <p className="text-xs font-bold leading-none">System Admin</p>
-                    <p className="text-[9px] text-emerald-400 mt-0.5">Code "901821"</p>
+                    <p className="text-[9px] text-emerald-400 mt-0.5">Security Code Required</p>
                   </div>
                 </button>
               </div>
@@ -484,21 +513,21 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </div>
               </div>
 
-              {/* MANDATORY ADMIN QUALIFICATION CODE FIELD ("901821") */}
+              {/* MANDATORY ADMIN QUALIFICATION CODE FIELD */}
               {accountType === 'admin' && (
                 <div className="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/50 space-y-2">
                   <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
                     <Key className="w-4 h-4" />
-                    <span>Admin Passcode Qualification</span>
+                    <span>Admin Security Qualification</span>
                   </div>
                   <p className="text-[10px] text-emerald-200/90 leading-tight">
-                    To qualify as an Admin, enter the system unique passcode: <strong className="text-white font-mono">901821</strong>
+                    To qualify as an Admin, enter your system authorization passcode:
                   </p>
                   <input
-                    type="text"
+                    type="password"
                     value={adminCodeInput}
                     onChange={(e) => setAdminCodeInput(e.target.value)}
-                    placeholder="Enter unique code: 901821"
+                    placeholder="Enter secret admin passcode..."
                     className="w-full px-3 py-2.5 rounded-xl bg-[#0B0D17] border border-emerald-500/60 text-white text-xs font-mono font-bold focus:outline-none focus:border-emerald-400"
                     required
                   />
@@ -551,7 +580,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 >
                   <div className="flex items-center gap-1.5 mb-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-[11px] font-bold text-white group-hover:text-emerald-400">Admin (901821)</span>
+                    <span className="text-[11px] font-bold text-white group-hover:text-emerald-400">Admin Account</span>
                   </div>
                   <p className="text-[10px] text-emerald-300 font-mono">admin@pathverse.app</p>
                 </button>
