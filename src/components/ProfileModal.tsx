@@ -129,15 +129,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 font-mono">{user.email}</p>
-            <div className="flex flex-wrap items-center gap-2 mt-1">
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="text-[10px] text-[#F2AF29] hover:underline font-bold flex items-center gap-1 cursor-pointer"
-              >
-                <Camera className="w-3 h-3" />
-                <span>Upload Profile Picture</span>
-              </button>
+            <p className="text-xs text-slate-400 font-mono flex items-center gap-2 mt-0.5">
+              <span>{user.email}</span>
+              {user.emailVerified !== false && (
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
+                  <CheckCircle2 className="w-2.5 h-2.5" />
+                  <span>Verified Email</span>
+                </span>
+              )}
+            </p>
+
+            {/* Display Unique Security Key */}
+            <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#0B0D17] border border-[#F2AF29]/40 text-[#F2AF29] text-[10px] font-mono font-bold shadow-inner">
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span>Unique Key: {user.uniqueKey || 'PV-KEY-8942-A7X9'}</span>
             </div>
           </div>
         </div>

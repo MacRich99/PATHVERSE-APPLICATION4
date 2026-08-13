@@ -81,7 +81,7 @@ const paymentLedger: StoredPayment[] = [
     userName: 'Alex Chen',
     pathId: 'path-ai-dev',
     pathTitle: 'AI & Data Application Builder',
-    amount: 4.99,
+    amount: 1.00,
     currency: 'USD',
     paymentMethod: 'card',
     timestamp: new Date(Date.now() - 3600000 * 12).toISOString(),
@@ -94,7 +94,7 @@ const paymentLedger: StoredPayment[] = [
     userName: 'Maya Patel',
     pathId: 'path-ux-design',
     pathTitle: 'Interactive Product Designer',
-    amount: 4.99,
+    amount: 1.00,
     currency: 'USD',
     paymentMethod: 'card',
     timestamp: new Date(Date.now() - 3600000 * 4).toISOString(),
@@ -1400,7 +1400,7 @@ app.post('/api/stripe/checkout', async (req, res) => {
     userName: userName || 'Learner',
     pathId,
     pathTitle: pathTitle || 'Unlocked Life GPS Path',
-    amount: 4.99,
+    amount: 1.00,
     currency: 'USD',
     paymentMethod: 'card',
     timestamp: new Date().toISOString(),
@@ -1415,7 +1415,7 @@ app.post('/api/stripe/checkout', async (req, res) => {
       // Return confirmation along with session ID
       return res.json({
         success: true,
-        message: 'Payment processed successfully via Stripe Checkout',
+        message: 'Payment processed successfully via Card Checkout ($1.00)',
         payment: newPayment,
       });
     } catch (err: any) {
@@ -1425,7 +1425,7 @@ app.post('/api/stripe/checkout', async (req, res) => {
 
   return res.json({
     success: true,
-    message: 'Path unlocked successfully ($4.99 recorded)',
+    message: 'Path unlocked successfully ($1.00 recorded)',
     payment: newPayment,
   });
 });
@@ -1533,7 +1533,7 @@ app.get('/api/payments/report', (req, res) => {
       bundleRevenueUSD: Number(bundleRevenueUSD.toFixed(2)),
       totalMbConverted,
       totalTransactions,
-      pricePerPath: 4.99,
+      pricePerPath: 1.00,
       conversionRate: '100 MB Data Bundle = $1.00 USD Monetary Value',
       currency: 'USD',
       breakdown: {

@@ -20,6 +20,7 @@ import { VerificationAssessmentModal } from './components/VerificationAssessment
 import { ProgressNotificationsDrawer } from './components/ProgressNotificationsDrawer';
 import { ArticleModal } from './components/ArticleModal';
 import { AiDiagnosticQuiz } from './components/AiDiagnosticQuiz';
+import { AdminManagementDashboard } from './components/AdminManagementDashboard';
 import { UserProfile, DiscoveryResult, DiscoveredPath, PathJourney, RecommendedProject, UserStageLevel, StepResource, LifeGpsStep, PathverseNotification } from './types';
 import { discoverPaths, generateLifeGps } from './services/geminiService';
 import { ALL_ACHIEVEMENTS } from './data/achievements';
@@ -111,6 +112,7 @@ export default function App() {
   const [isRevenueReportOpen, setIsRevenueReportOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isYearModalOpen, setIsYearModalOpen] = useState(false);
+  const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(false);
 
   // Progress Loop Modals State
   const [activeResourceForModal, setActiveResourceForModal] = useState<StepResource | null>(null);
@@ -683,6 +685,7 @@ export default function App() {
           onOpenRevenueReport={() => setIsRevenueReportOpen(true)}
           onOpenProfile={() => setIsProfileOpen(true)}
           onOpenMentor={() => setIsMentorOpen(true)}
+          onOpenAdminDashboard={() => setIsAdminDashboardOpen(true)}
           onSignOut={handleSignOut}
         />
       )}
@@ -703,6 +706,7 @@ export default function App() {
           onOpenProfile={() => setIsProfileOpen(true)}
           onOpenMentor={() => setIsMentorOpen(true)}
           onOpenNotifications={() => setIsNotificationsOpen(true)}
+          onOpenAdminDashboard={() => setIsAdminDashboardOpen(true)}
           unreadNotificationCount={notificationsList.filter((n) => !n.read).length}
           onSignOut={handleSignOut}
         />
@@ -891,6 +895,15 @@ export default function App() {
         isOpen={isRevenueReportOpen}
         onClose={() => setIsRevenueReportOpen(false)}
       />
+
+      {/* Admin Management Dashboard Modal */}
+      {user && (
+        <AdminManagementDashboard
+          currentUser={user}
+          isOpen={isAdminDashboardOpen}
+          onClose={() => setIsAdminDashboardOpen(false)}
+        />
+      )}
 
       {/* Profile Modal */}
       {user && (

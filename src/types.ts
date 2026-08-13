@@ -102,6 +102,13 @@ export interface UserProfile {
   activePathId?: string;
   yearBadge?: string; // e.g. "Class of 2026" or "2026 Cohort"
   fieldOfStudy?: string; // e.g. "Tech & AI", "Healthcare & Nursing", "Business & Finance", etc.
+  uniqueKey?: string; // Unique security key for login/verification (e.g. PV-KEY-9842-A7X9)
+  emailVerified?: boolean; // Email address verification status
+  isAdmin?: boolean; // Admin access status
+  adminCodeVerified?: boolean; // Verified with unique code 901821
+  status?: 'active' | 'suspended' | 'scholarship'; // Account status
+  scholarshipGranted?: boolean;
+  scholarshipReason?: string;
   createdAt: string;
 
   // Saved Activity State (Resume where left off)

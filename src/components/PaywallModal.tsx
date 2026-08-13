@@ -268,7 +268,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               }`}
             >
               <CreditCard className="w-4 h-4" />
-              <span className="text-[10px] leading-tight">Card ($4.99)</span>
+              <span className="text-[10px] leading-tight">Card ($1.00)</span>
             </button>
           </div>
         </div>
@@ -325,7 +325,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                   <span>Age Requirement Notice (Your Registered Age: {userAge} yrs)</span>
                 </div>
                 <p className="text-[11px] text-amber-100/90 leading-normal">
-                  PathVerse Free Mode is strictly reserved for young learners below 15 years old. As a learner 15 or older, please use our affordable Mobile Data Bundle exchange ($1.00 USD) or Card checkout ($4.99 USD) to unlock full routes.
+                  PathVerse Free Mode is strictly reserved for young learners below 15 years old. As a learner 15 or older, please use our affordable Mobile Data Bundle exchange ($1.00 USD) or Card checkout ($1.00 USD) to unlock full routes.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-2 pt-1">
                   <button
@@ -346,7 +346,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                     className="flex-1 py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <CreditCard className="w-3.5 h-3.5 text-[#F2AF29]" />
-                    <span>Use Card ($4.99)</span>
+                    <span>Use Card ($1.00)</span>
                   </button>
                 </div>
               </div>
@@ -514,22 +514,54 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                 <span className="text-[10px] text-slate-400 uppercase font-bold tracking-widest block">
                   Lifetime Card Access
                 </span>
-                <span className="text-xl font-black text-white">$4.99 USD</span>
+                <span className="text-xl font-black text-white">$1.00 USD</span>
               </div>
               <span className="px-2.5 py-0.5 rounded-full bg-[#F2AF29]/10 border border-[#F2AF29]/30 text-[#F2AF29] text-[10px] font-bold uppercase tracking-wider">
-                Stripe SSL
+                Real Payment SSL
               </span>
             </div>
 
-            <div className="relative">
-              <CreditCard className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
-              <input
-                type="text"
-                value={cardNumber}
-                onChange={(e) => setCardNumber(e.target.value)}
-                placeholder="Card Number"
-                className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#1C1F37] border border-white/10 text-white text-xs font-mono focus:outline-none focus:border-[#F2AF29]"
-              />
+            <div className="space-y-2 text-xs">
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
+                  Card Number
+                </label>
+                <div className="relative">
+                  <CreditCard className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
+                  <input
+                    type="text"
+                    value={cardNumber}
+                    onChange={(e) => setCardNumber(e.target.value)}
+                    placeholder="4242 4242 4242 4242"
+                    className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#1C1F37] border border-white/10 text-white text-xs font-mono focus:outline-none focus:border-[#F2AF29]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
+                    Expiry (MM/YY)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="12/28"
+                    defaultValue="12/28"
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#1C1F37] border border-white/10 text-white text-xs font-mono focus:outline-none focus:border-[#F2AF29]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
+                    CVC Code
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="123"
+                    defaultValue="888"
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#1C1F37] border border-white/10 text-white text-xs font-mono focus:outline-none focus:border-[#F2AF29]"
+                  />
+                </div>
+              </div>
             </div>
 
             <button
@@ -540,12 +572,12 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               {isProcessing ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-[#0B0D17]" />
-                  <span>Processing Card Payment...</span>
+                  <span>Processing $1.00 Real Payment...</span>
                 </>
               ) : (
                 <>
                   <CreditCard className="w-4 h-4" />
-                  <span>Pay $4.99 USD via Stripe</span>
+                  <span>Pay $1.00 USD & Unlock Path</span>
                 </>
               )}
             </button>

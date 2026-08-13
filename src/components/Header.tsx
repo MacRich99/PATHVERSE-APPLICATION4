@@ -10,6 +10,7 @@ interface HeaderProps {
   onOpenProfile: () => void;
   onOpenMentor?: () => void;
   onOpenNotifications?: () => void;
+  onOpenAdminDashboard?: () => void;
   unreadNotificationCount?: number;
   onSignOut: () => void;
 }
@@ -22,6 +23,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenProfile,
   onOpenMentor,
   onOpenNotifications,
+  onOpenAdminDashboard,
   unreadNotificationCount = 0,
   onSignOut,
 }) => {
@@ -89,6 +91,16 @@ export const Header: React.FC<HeaderProps> = ({
                     {unreadNotificationCount}
                   </span>
                 )}
+              </button>
+            )}
+
+            {/* Admin Control Center Trigger */}
+            {user && (user.role === 'admin' || user.isAdmin) && onOpenAdminDashboard && (
+              <button
+                onClick={onOpenAdminDashboard}
+                className="px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-500/50 hover:bg-emerald-900/80 text-emerald-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer shadow-md"
+              >
+                <span>Admin Panel (901821)</span>
               </button>
             )}
 

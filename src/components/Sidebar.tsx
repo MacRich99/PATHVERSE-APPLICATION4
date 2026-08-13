@@ -22,6 +22,7 @@ interface SidebarProps {
   onOpenRevenueReport: () => void;
   onOpenProfile: () => void;
   onOpenMentor: () => void;
+  onOpenAdminDashboard?: () => void;
   onSignOut: () => void;
 }
 
@@ -32,6 +33,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenRevenueReport,
   onOpenProfile,
   onOpenMentor,
+  onOpenAdminDashboard,
   onSignOut,
 }) => {
   const navItems = [
@@ -181,6 +183,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-1">
             AI Studio Tools
           </p>
+
+          {/* Admin Control Center Button for Admins */}
+          {(user.role === 'admin' || user.isAdmin) && onOpenAdminDashboard && (
+            <button
+              onClick={onOpenAdminDashboard}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/80 transition-all cursor-pointer group text-left shadow-lg"
+            >
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <div>
+                <p className="text-xs font-bold text-white flex items-center gap-1">
+                  <span>Admin Control Center</span>
+                </p>
+                <p className="text-[10px] text-emerald-300">Code 901821 Verified</p>
+              </div>
+            </button>
+          )}
 
           <button
             onClick={onOpenMentor}
