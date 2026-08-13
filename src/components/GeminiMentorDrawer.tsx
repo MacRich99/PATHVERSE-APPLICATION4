@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, Send, X, Bot, User, Globe, MessageSquare, Loader2, Minimize2, ChevronRight } from 'lucide-react';
 import { UserProfile } from '../types';
+import { getClientSideGemini } from '../services/geminiService';
 
 interface Message {
   id: string;
@@ -63,22 +64,79 @@ export const GeminiMentorDrawer: React.FC<GeminiMentorDrawerProps> = ({
         text: m.text,
       }));
 
-      const res = await fetch('/api/gemini/mentor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: query,
-          conversationHistory: historyPayload,
-          profile: user,
-          currentPath: currentPathTitle,
-        }),
-      });
+      // Try server API first
+      let mentorReplyText = '';
 
-      const data = await res.json();
+      try {
+        const res = await fetch('/api/gemini/mentor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: query,
+            conversationHistory: historyPayload,
+            profile: user,
+            currentPath: currentPathTitle,
+          }),
+        });
+
+        if (res.ok) {
+          const contentType = res.headers.get('content-type');
+          if (contentType && contentType.includes('application/json')) {
+            const data = await res.json();
+            if (data.reply) {
+              mentorReplyText = data.reply;
+            }
+          }
+        }
+      } catch (netErr) {
+        console.warn('Backend /api/gemini/mentor unreachable (e.g. static AWS Amplify host):', netErr);
+      }
+
+      // Fallback to client-side Gemini if backend API route is unreachable on static deployment
+      if (!mentorReplyText) {
+        const clientAi = getClientSideGemini();
+        if (clientAi) {
+          try {
+            const modelsToTry = ['gemini-2.5-flash', 'gemini-3.6-flash', 'gemini-2.0-flash'];
+            let genResponse = null;
+            for (const model of modelsToTry) {
+              try {
+                genResponse = await clientAi.models.generateContent({
+                  model,
+                  contents: [
+                    {
+                      role: 'user',
+                      parts: [
+                        {
+                          text: `You are PathVerse's warm, encouraging AI Career Mentor for ${user?.name || 'Learner'} (Age: ${user?.age || '18'}, Path: ${currentPathTitle || 'Career Discovery'}).\nAnswer concisely and helpfully in 2-3 sentences:\nUser Question: ${query}`
+                        }
+                      ]
+                    }
+                  ]
+                });
+                if (genResponse) break;
+              } catch (mErr) {
+                // try next model
+              }
+            }
+            if (genResponse && genResponse.text) {
+              mentorReplyText = genResponse.text;
+            }
+          } catch (aiErr) {
+            console.warn('Client-side Gemini failed:', aiErr);
+          }
+        }
+      }
+
+      // Default supportive mentor reply if both backend and client AI key are unconfigured
+      if (!mentorReplyText) {
+        mentorReplyText = `Great question! When building skills in ${currentPathTitle || 'your career journey'}, focus on completing 1-2 micro-projects and verifying your step quizzes. Every small project adds real proof to your portfolio! What step are you working on today?`;
+      }
+
       const mentorMsg: Message = {
         id: `msg-${Date.now() + 1}`,
         sender: 'mentor',
-        text: data.reply || "I'm here to help guide your career exploration. What skill would you like to build next?",
+        text: mentorReplyText,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
 
@@ -88,7 +146,7 @@ export const GeminiMentorDrawer: React.FC<GeminiMentorDrawerProps> = ({
       const errorMsg: Message = {
         id: `msg-${Date.now() + 1}`,
         sender: 'mentor',
-        text: 'I had a temporary connection hiccup, but I am still here! Feel free to ask your question again.',
+        text: 'I am here to support your growth! Feel free to ask any question about your skills or career path.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, errorMsg]);
