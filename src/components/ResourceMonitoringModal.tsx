@@ -69,8 +69,8 @@ export const ResourceMonitoringModal: React.FC<ResourceMonitoringModalProps> = (
 
           <p className="text-[11px] text-slate-400 leading-relaxed">
             {resource.status === 'completed'
-              ? 'Labeled as user-reported completion. To earn verified status, pass the PathVerse assessment.'
-              : 'Opening external resources opens a tab directly to YouTube or Google source pages. PathVerse tracks your status.'}
+              ? 'Labeled as user-reported completion. To earn verified status, pass the Pathnaverse assessment.'
+              : 'Opening external resources opens a tab directly to YouTube or Google source pages. Pathnaverse tracks your status.'}
           </p>
         </div>
 

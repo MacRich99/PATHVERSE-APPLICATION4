@@ -20,7 +20,7 @@ import { ProgressNotificationsDrawer } from './components/ProgressNotificationsD
 import { ArticleModal } from './components/ArticleModal';
 import { AiDiagnosticQuiz } from './components/AiDiagnosticQuiz';
 import { AdminManagementDashboard } from './components/AdminManagementDashboard';
-import { UserProfile, DiscoveryResult, DiscoveredPath, PathJourney, RecommendedProject, UserStageLevel, StepResource, LifeGpsStep, PathverseNotification } from './types';
+import { UserProfile, DiscoveryResult, DiscoveredPath, PathJourney, RecommendedProject, UserStageLevel, StepResource, LifeGpsStep, PathnaverseNotification } from './types';
 import { discoverPaths, generateLifeGps } from './services/geminiService';
 import { ALL_ACHIEVEMENTS } from './data/achievements';
 import { generateResourcesForStep } from './data/stepResources';
@@ -45,7 +45,7 @@ export default function App() {
 
   // Navigation & User State
   const [viewState, setViewState] = useState<'welcome' | 'auth' | 'onboarding' | 'quiz' | 'app'>(() => {
-    const savedView = localStorage.getItem('pathverse_viewstate');
+    const savedView = localStorage.getItem('pathnaverse_viewstate') || localStorage.getItem('pathverse_viewstate');
     if (savedView && ['welcome', 'auth', 'onboarding', 'quiz', 'app'].includes(savedView)) {
       return savedView as any;
     }
@@ -53,7 +53,7 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState<'home' | 'discovery' | 'lifeGps' | 'community'>(() => {
-    const savedTab = localStorage.getItem('pathverse_activetab');
+    const savedTab = localStorage.getItem('pathnaverse_activetab') || localStorage.getItem('pathverse_activetab');
     if (savedTab && ['home', 'discovery', 'lifeGps', 'community'].includes(savedTab)) {
       return savedTab as any;
     }
@@ -68,7 +68,7 @@ export default function App() {
 
   // User Profile
   const [user, setUser] = useState<UserProfile | null>(() => {
-    const saved = localStorage.getItem('pathverse_user');
+    const saved = localStorage.getItem('pathnaverse_user') || localStorage.getItem('pathverse_user');
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -81,7 +81,7 @@ export default function App() {
 
   // Discovery Results State
   const [discoveryResult, setDiscoveryResult] = useState<DiscoveryResult | null>(() => {
-    const saved = localStorage.getItem('pathverse_discovery');
+    const saved = localStorage.getItem('pathnaverse_discovery') || localStorage.getItem('pathverse_discovery');
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -95,7 +95,7 @@ export default function App() {
   // Active Journey / Life GPS State
   const [selectedPath, setSelectedPath] = useState<DiscoveredPath | null>(null);
   const [activeJourney, setActiveJourney] = useState<PathJourney | null>(() => {
-    const saved = localStorage.getItem('pathverse_journey');
+    const saved = localStorage.getItem('pathnaverse_journey') || localStorage.getItem('pathverse_journey');
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -121,7 +121,7 @@ export default function App() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
 
   // Notifications List
-  const [notificationsList, setNotificationsList] = useState<PathverseNotification[]>([
+  const [notificationsList, setNotificationsList] = useState<PathnaverseNotification[]>([
     {
       id: 'notif-1',
       title: 'Morning Mission Ready',
@@ -154,10 +154,10 @@ export default function App() {
         completedResourceIds: [...completedRes, resourceId],
       };
       setUser(updatedUser);
-      localStorage.setItem('pathverse_user', JSON.stringify(updatedUser));
+      localStorage.setItem('pathnaverse_user', JSON.stringify(updatedUser));
 
       // Add Notification
-      const newNotif: PathverseNotification = {
+      const newNotif: PathnaverseNotification = {
         id: `notif-${Date.now()}`,
         title: 'Resource Completion Logged',
         message: 'Marked resource as completed (User-reported). Take a verification assessment to unlock verified status!',
@@ -182,7 +182,7 @@ export default function App() {
         completedStepIds: newCompletedSteps,
       };
       setActiveJourney(updatedJourney);
-      localStorage.setItem('pathverse_journey', JSON.stringify(updatedJourney));
+      localStorage.setItem('pathnaverse_journey', JSON.stringify(updatedJourney));
     }
 
     // Mark step verified in user profile
@@ -199,7 +199,7 @@ export default function App() {
     };
 
     setUser(updatedUser);
-    localStorage.setItem('pathverse_user', JSON.stringify(updatedUser));
+    localStorage.setItem('pathnaverse_user', JSON.stringify(updatedUser));
 
     // Show achievement toast
     setToastAchievement({
@@ -208,7 +208,7 @@ export default function App() {
     });
 
     // Add Notification
-    const newNotif: PathverseNotification = {
+    const newNotif: PathnaverseNotification = {
       id: `notif-${Date.now()}`,
       title: score >= 85 ? 'Step Mastery Earned!' : 'Step Verified!',
       message: `Passed assessment for step with ${score}%. Life GPS route adapted for your next milestone.`,
@@ -227,7 +227,7 @@ export default function App() {
       fieldOfStudy,
     };
     setUser(updatedUser);
-    localStorage.setItem('pathverse_user', JSON.stringify(updatedUser));
+    localStorage.setItem('pathnaverse_user', JSON.stringify(updatedUser));
 
     fetch('/api/community/join-year-badge', {
       method: 'POST',
@@ -240,7 +240,7 @@ export default function App() {
 
   // Sync state to viewState on init if no explicit saved view
   useEffect(() => {
-    const savedView = localStorage.getItem('pathverse_viewstate');
+    const savedView = localStorage.getItem('pathnaverse_viewstate') || localStorage.getItem('pathverse_viewstate');
     if (!savedView) {
       if (user) {
         if (!user.hasCompletedOnboarding) {
@@ -256,34 +256,34 @@ export default function App() {
 
   // Save viewState & activeTab to LocalStorage for offline restoration
   useEffect(() => {
-    localStorage.setItem('pathverse_viewstate', viewState);
+    localStorage.setItem('pathnaverse_viewstate', viewState);
   }, [viewState]);
 
   useEffect(() => {
-    localStorage.setItem('pathverse_activetab', activeTab);
+    localStorage.setItem('pathnaverse_activetab', activeTab);
   }, [activeTab]);
 
   // Save User to LocalStorage whenever it updates
   useEffect(() => {
     if (user) {
-      localStorage.setItem('pathverse_user', JSON.stringify(user));
+      localStorage.setItem('pathnaverse_user', JSON.stringify(user));
     } else {
-      localStorage.removeItem('pathverse_user');
-      localStorage.removeItem('pathverse_viewstate');
+      localStorage.removeItem('pathnaverse_user');
+      localStorage.removeItem('pathnaverse_viewstate');
     }
   }, [user]);
 
   // Save Discovery to LocalStorage
   useEffect(() => {
     if (discoveryResult) {
-      localStorage.setItem('pathverse_discovery', JSON.stringify(discoveryResult));
+      localStorage.setItem('pathnaverse_discovery', JSON.stringify(discoveryResult));
     }
   }, [discoveryResult]);
 
   // Save Journey to LocalStorage
   useEffect(() => {
     if (activeJourney) {
-      localStorage.setItem('pathverse_journey', JSON.stringify(activeJourney));
+      localStorage.setItem('pathnaverse_journey', JSON.stringify(activeJourney));
     }
   }, [activeJourney]);
 
@@ -320,7 +320,7 @@ export default function App() {
     if (!user) return;
     const updatedUser = { ...user, avatarUrl };
     setUser(updatedUser);
-    localStorage.setItem('pathverse_user', JSON.stringify(updatedUser));
+    localStorage.setItem('pathnaverse_user', JSON.stringify(updatedUser));
 
     try {
       await fetch('/api/user/upload-avatar', {
@@ -335,7 +335,7 @@ export default function App() {
 
   // Handle Authentication (Restores saved server state if available)
   const handleAuthenticate = async (userPayload: Partial<UserProfile>, isNewUser: boolean) => {
-    const email = userPayload.email || 'user@pathverse.app';
+    const email = userPayload.email || 'user@pathnaverse.app';
     const calculatedRole = userPayload.role || (email.toLowerCase().includes('admin') ? 'admin' : 'user');
 
     // Attempt to fetch existing saved state from server
@@ -389,7 +389,7 @@ export default function App() {
   const handleQuickDemo = () => {
     const demoUser: UserProfile = {
       id: 'user_alex_demo',
-      email: 'alex.m@pathverse.app',
+      email: 'alex.m@pathnaverse.app',
       name: 'Alex Chen',
       age: 16,
       country: 'United States',
@@ -440,7 +440,7 @@ export default function App() {
     };
 
     setUser(updatedWithBadge);
-    localStorage.setItem('pathverse_user', JSON.stringify(updatedWithBadge));
+    localStorage.setItem('pathnaverse_user', JSON.stringify(updatedWithBadge));
 
     const badge = ALL_ACHIEVEMENTS.find((a) => a.id === 'pioneer_explorer');
     if (badge) {
@@ -474,7 +474,7 @@ export default function App() {
     };
 
     setUser(updatedUser);
-    localStorage.setItem('pathverse_user', JSON.stringify(updatedUser));
+    localStorage.setItem('pathnaverse_user', JSON.stringify(updatedUser));
     setViewState('app');
     setActiveTab('discovery');
 
@@ -491,7 +491,7 @@ export default function App() {
     try {
       const data = await discoverPaths(targetProfile);
       setDiscoveryResult(data);
-      localStorage.setItem('pathverse_discovery', JSON.stringify(data));
+      localStorage.setItem('pathnaverse_discovery', JSON.stringify(data));
       setActiveTab('discovery');
 
       // Award "Path Finder" Achievement
@@ -642,6 +642,9 @@ export default function App() {
     setUser(null);
     setDiscoveryResult(null);
     setActiveJourney(null);
+    localStorage.removeItem('pathnaverse_user');
+    localStorage.removeItem('pathnaverse_discovery');
+    localStorage.removeItem('pathnaverse_journey');
     localStorage.removeItem('pathverse_user');
     localStorage.removeItem('pathverse_discovery');
     localStorage.removeItem('pathverse_journey');

@@ -9,10 +9,10 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker
       .register('/sw.js')
       .then((reg) => {
-        console.log('[PathVerse] Service Worker registered successfully:', reg.scope);
+        console.log('[Pathnaverse] Service Worker registered successfully:', reg.scope);
       })
       .catch((err) => {
-        console.warn('[PathVerse] Service Worker registration warning:', err);
+        console.warn('[Pathnaverse] Service Worker registration warning:', err);
       });
   });
 }

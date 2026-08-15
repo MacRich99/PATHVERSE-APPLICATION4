@@ -1,13 +1,13 @@
 import React from 'react';
 import { X, Bell, Check, Target, Flame, Award, Sparkles, ShieldCheck } from 'lucide-react';
-import { PathverseNotification } from '../types';
+import { PathnaverseNotification } from '../types';
 
 interface ProgressNotificationsDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   notificationsEnabled: boolean;
   onToggleNotifications: () => void;
-  notifications: PathverseNotification[];
+  notifications: PathnaverseNotification[];
   onMarkRead: (id: string) => void;
 }
 

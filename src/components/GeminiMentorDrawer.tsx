@@ -97,7 +97,12 @@ export const GeminiMentorDrawer: React.FC<GeminiMentorDrawerProps> = ({
         const clientAi = getClientSideGemini();
         if (clientAi) {
           try {
-            const modelsToTry = ['gemini-3.7-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+            const modelsToTry = [
+              'gemini-2.5-flash',
+              'gemini-2.5-flash-lite',
+              'gemini-3.7-flash',
+              'gemini-1.5-flash',
+            ];
             let genResponse = null;
             for (const model of modelsToTry) {
               try {
@@ -108,7 +113,7 @@ export const GeminiMentorDrawer: React.FC<GeminiMentorDrawerProps> = ({
                       role: 'user',
                       parts: [
                         {
-                          text: `You are PathVerse's warm, encouraging AI Career Mentor for ${user?.name || 'Learner'} (Age: ${user?.age || '18'}, Path: ${currentPathTitle || 'Career Discovery'}).\nAnswer concisely and helpfully in 2-3 sentences:\nUser Question: ${query}`
+                          text: `You are Pathnaverse's warm, encouraging AI Career Mentor for ${user?.name || 'Learner'} (Age: ${user?.age || '18'}, Path: ${currentPathTitle || 'Career Discovery'}).\nAnswer concisely and helpfully in 2-3 sentences:\nUser Question: ${query}`
                         }
                       ]
                     }
@@ -175,7 +180,7 @@ export const GeminiMentorDrawer: React.FC<GeminiMentorDrawerProps> = ({
               <div className="flex items-center gap-1.5">
                 <h3 className="text-sm font-bold text-white">Gemini AI Mentor</h3>
                 <span className="px-1.5 py-0.2 rounded bg-[#F2AF29]/20 text-[#F2AF29] text-[9px] font-bold uppercase">
-                  3.6 Flash
+                  3.7 Flash
                 </span>
               </div>
               <p className="text-[10px] text-slate-400">

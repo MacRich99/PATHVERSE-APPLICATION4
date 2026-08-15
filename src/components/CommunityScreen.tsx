@@ -229,7 +229,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ user, onSendKu
           <div>
             <div className="flex items-center gap-2 text-xs font-bold text-[#F2AF29] uppercase tracking-widest mb-1">
               <Users className="w-4 h-4 text-[#F2AF29]" />
-              <span>PathVerse Global Community</span>
+              <span>Pathnaverse Global Community</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white">
               Learner Feed & Global Cohorts

@@ -7,9 +7,10 @@ export function getApiKey(): string {
   if (metaEnv) {
     if (metaEnv.VITE_GEMINI_API_KEY) return metaEnv.VITE_GEMINI_API_KEY;
     if (metaEnv.GEMINI_API_KEY) return metaEnv.GEMINI_API_KEY;
+    if (metaEnv.VITR_GEMINI_API_KEY) return metaEnv.VITR_GEMINI_API_KEY;
   }
   if (typeof localStorage !== 'undefined') {
-    const saved = localStorage.getItem('VITE_GEMINI_API_KEY');
+    const saved = localStorage.getItem('VITE_GEMINI_API_KEY') || localStorage.getItem('GEMINI_API_KEY') || localStorage.getItem('VITR_GEMINI_API_KEY');
     if (saved) return saved;
   }
   return '';
@@ -30,22 +31,44 @@ export function getClientSideGemini(): GoogleGenAI | null {
   return clientInstance;
 }
 
-// Resilient model fallback for client-side execution on AWS Amplify
+// Resilient model fallback with backoff retry for client-side execution on AWS Amplify
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function generateContentWithFallback(ai: GoogleGenAI, options: { contents: any; config?: any }) {
-  const modelsToTry = ['gemini-3.7-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+  const modelsToTry = [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-3.7-flash',
+    'gemini-1.5-flash',
+  ];
   let lastError: any = null;
 
   for (const model of modelsToTry) {
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: options.contents,
-        config: options.config,
-      });
-      return response;
-    } catch (err: any) {
-      lastError = err;
-      console.warn(`Client Gemini model '${model}' failed. Trying next candidate...`);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: options.contents,
+          config: options.config,
+        });
+        return response;
+      } catch (err: any) {
+        lastError = err;
+        const statusMsg = err?.status || err?.code || err?.message || 'Error';
+        const isTransient =
+          String(statusMsg).includes('503') ||
+          String(statusMsg).includes('429') ||
+          String(statusMsg).includes('overloaded') ||
+          String(statusMsg).includes('UNAVAILABLE') ||
+          String(statusMsg).includes('RESOURCE_EXHAUSTED');
+
+        if (attempt < 2 && isTransient) {
+          await delay(350 * attempt);
+          continue;
+        }
+        console.warn(`Client Gemini model '${model}' attempt ${attempt} failed. Trying next candidate...`);
+        break;
+      }
     }
   }
   throw lastError;
@@ -219,7 +242,7 @@ export async function generateLifeGps(pathTitle: string, pathReason: string, pro
   const ai = getClientSideGemini();
   if (ai) {
     try {
-      const systemInstruction = `You are the PathVerse Life GPS AI guide. Given path "${pathTitle}", generate a 6-8 step sequential roadmap and 1 starter project.`;
+      const systemInstruction = `You are the Pathnaverse Life GPS AI guide. Given path "${pathTitle}", generate a 6-8 step sequential roadmap and 1 starter project.`;
       const userPrompt = `Path Title: "${pathTitle}"\nUser: ${profile?.name || 'Learner'}\nGenerate JSON with steps array and recommendedProject object.`;
 
       const geminiResponse = await generateContentWithFallback(ai, {

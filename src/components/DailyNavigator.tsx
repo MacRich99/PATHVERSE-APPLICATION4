@@ -65,7 +65,7 @@ export const DailyNavigator: React.FC<DailyNavigatorProps> = ({
 
           <div className="px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>PathVerse Verified</span>
+            <span>Pathnaverse Verified</span>
           </div>
         </div>
       </div>

@@ -149,7 +149,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         return;
       }
 
-      const emailAddress = email.includes('@') ? email.trim() : `${email.trim().toLowerCase()}@pathverse.app`;
+      const emailAddress = email.includes('@') ? email.trim() : `${email.trim().toLowerCase()}@pathnaverse.app`;
 
       const newUserPayload: Partial<UserProfile> = {
         email: emailAddress,
@@ -195,7 +195,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       const adminUser: Partial<UserProfile> = {
         id: `admin-${Date.now()}`,
         name: 'Sarah Jenkins (Admin)',
-        email: 'admin@pathverse.app',
+        email: 'admin@pathnaverse.app',
         role: 'admin',
         isAdmin: true,
         adminCodeVerified: true,
@@ -205,7 +205,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         country: 'United States',
         stage: 'Working',
         interests: ['System Architecture', 'EdTech Analytics', 'Platform Scaling'],
-        enjoyText: 'Managing PathVerse operations, analyzing learner metrics, and scaling AI courses.',
+        enjoyText: 'Managing Pathnaverse operations, analyzing learner metrics, and scaling AI courses.',
         futureGoals: 'Empower millions of self-driven learners worldwide with stress-free AI tools.',
         stageLevel: 'Master',
         yearBadge: 'League of 2026',
@@ -218,7 +218,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       const learnerUser: Partial<UserProfile> = {
         id: `user-${Date.now()}`,
         name: 'Alex Rivera (Learner)',
-        email: 'alex.user@pathverse.app',
+        email: 'alex.user@pathnaverse.app',
         role: 'user',
         isAdmin: false,
         uniqueKey: 'PV-KEY-7842-LRN2',
@@ -297,7 +297,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             {isVerifyingEmail
               ? `Enter the 6-digit verification code sent to ${pendingUserPayload?.email}`
               : mode === 'signup'
-              ? 'Join PathVerse with verified email or Google.'
+              ? 'Join Pathnaverse with verified email or Google.'
               : 'Log in to continue your career journey.'}
           </p>
         </div>
@@ -557,7 +557,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={
                       accountType === 'admin'
-                        ? 'admin@pathverse.app'
+                        ? 'admin@pathnaverse.app'
                         : 'you@example.com'
                     }
                     className="w-full pl-10 pr-3 py-3 rounded-2xl bg-[#0B0D17] border border-white/10 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-[#F2AF29]"
@@ -639,7 +639,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   <UserCheck className="w-3.5 h-3.5 text-[#F2AF29]" />
                   <span className="text-[11px] font-bold text-white group-hover:text-[#F2AF29]">Learner User</span>
                 </div>
-                <p className="text-[10px] text-slate-400 font-mono">alex.user@pathverse.app</p>
+                <p className="text-[10px] text-slate-400 font-mono">alex.user@pathnaverse.app</p>
               </button>
 
               <button
@@ -651,7 +651,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                   <span className="text-[11px] font-bold text-white group-hover:text-emerald-400">Admin Account</span>
                 </div>
-                <p className="text-[10px] text-emerald-300 font-mono">admin@pathverse.app</p>
+                <p className="text-[10px] text-emerald-300 font-mono">admin@pathnaverse.app</p>
               </button>
             </div>
           </div>

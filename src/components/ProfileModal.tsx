@@ -294,7 +294,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           <div className="bg-[#0B0D17] p-4.5 rounded-2xl border border-white/10 space-y-4 text-xs overflow-y-auto">
             <div className="border-b border-white/10 pb-3">
               <span className="text-[10px] uppercase font-bold text-[#F2AF29] tracking-widest block mb-1">
-                Why PathVerse Exists
+                Why Pathnaverse Exists
               </span>
               <h4 className="text-lg font-bold text-white">
                 Solving a Global & Generational Career Gap
@@ -316,7 +316,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   2. The Generational Shift
                 </span>
                 <p>
-                  Previous generations had 5 standard career options. Today's youth face over 5,000 choices — yet zero navigation. Without a map, vast human talent gets wasted. PathVerse provides that navigation map.
+                  Previous generations had 5 standard career options. Today's youth face over 5,000 choices — yet zero navigation. Without a map, vast human talent gets wasted. Pathnaverse provides that navigation map.
                 </p>
               </div>
 

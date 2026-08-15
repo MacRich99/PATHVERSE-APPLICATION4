@@ -76,7 +76,7 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
               id: 'pay_card_201',
               userId: 'usr_101',
               userName: 'Alex Rivera',
-              userEmail: 'alex.user@pathverse.app',
+              userEmail: 'alex.user@pathnaverse.app',
               pathId: 'path-ai-dev',
               pathTitle: 'AI & Data Application Builder',
               amount: 1.00,
@@ -169,7 +169,7 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `PathVerse_Revenue_Report_${Date.now()}.csv`);
+    link.setAttribute('download', `Pathnaverse_Revenue_Report_${Date.now()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -199,7 +199,7 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
               Monetization Evidence & Payment Ledger
             </span>
             <h3 className="text-2xl font-bold text-white tracking-tight">
-              PathVerse Revenue & Access Report
+              Pathnaverse Revenue & Access Report
             </h3>
           </div>
         </div>
@@ -326,7 +326,10 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
                             )}
                           </td>
                           <td className="p-3 text-[#F2AF29] font-bold">
-                            ${p.amount.toFixed(2)}
+                            <div>${p.amount.toFixed(2)}</div>
+                            {p.momoDetails?.convertedCedis && (
+                              <div className="text-[10px] text-emerald-400 font-medium">{p.momoDetails.convertedCedis}</div>
+                            )}
                           </td>
                           <td className="p-3 text-[10px] text-slate-500">
                             {new Date(p.timestamp).toLocaleDateString()} {new Date(p.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

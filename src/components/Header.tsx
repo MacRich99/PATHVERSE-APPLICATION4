@@ -41,7 +41,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold tracking-tight text-[#F2AF29]">
-                PathVerse
+                Pathnaverse
               </h1>
               <span className="text-[9px] font-bold uppercase tracking-wider text-[#F2AF29] bg-[#F2AF29]/10 px-2 py-0.5 rounded-full border border-[#F2AF29]/30">
                 Gemini XPRIZE

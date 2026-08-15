@@ -64,7 +64,7 @@ const INITIAL_STUDENTS: StudentRecord[] = [
   {
     id: 'usr_101',
     name: 'Alex Rivera',
-    email: 'alex.user@pathverse.app',
+    email: 'alex.user@pathnaverse.app',
     uniqueKey: 'PV-KEY-7842-LRN2',
     country: 'Ghana',
     stageLevel: 'Explorer',
@@ -162,7 +162,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
       id: 'pay_card_201',
       userId: 'usr_101',
       userName: 'Alex Rivera',
-      userEmail: 'alex.user@pathverse.app',
+      userEmail: 'alex.user@pathnaverse.app',
       pathId: 'path-ai-dev',
       pathTitle: 'AI & Data Application Builder',
       amount: 1.00,
@@ -285,7 +285,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `PathVerse_Student_Performance_Roster_${Date.now()}.csv`);
+    link.setAttribute('download', `Pathnaverse_Student_Performance_Roster_${Date.now()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -398,7 +398,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
                   Real Revenue Collected
                 </span>
                 <span className="text-3xl font-black text-emerald-300">${totalRevenue.toFixed(2)}</span>
-                <span className="text-[9px] text-slate-400 block">$1.00 Card & Data Bundle</span>
+                <span className="text-[9px] text-slate-400 block">$1.00 Card & MTN MoMo</span>
               </div>
             </div>
 
@@ -777,7 +777,12 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
                             </span>
                           )}
                         </td>
-                        <td className="p-3 font-bold text-emerald-400">${p.amount.toFixed(2)}</td>
+                        <td className="p-3 font-bold text-emerald-400">
+                          <div>${p.amount.toFixed(2)}</div>
+                          {p.momoDetails?.convertedCedis && (
+                            <div className="text-[10px] text-[#F2AF29] font-normal">{p.momoDetails.convertedCedis}</div>
+                          )}
+                        </td>
                         <td className="p-3">
                           {p.status === 'completed' ? (
                             <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[9px] font-bold uppercase">

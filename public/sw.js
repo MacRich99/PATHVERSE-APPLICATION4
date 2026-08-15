@@ -1,11 +1,8 @@
-// PathVerse PWA Service Worker for Offline Caching & App Shell Availability
-const CACHE_NAME = 'pathverse-v1';
+// Pathnaverse PWA Service Worker for Offline Caching & App Shell Availability
+const CACHE_NAME = 'pathnaverse-v2';
 const ASSETS_TO_CACHE = [
   '/',
-  '/index.html',
-  '/src/main.tsx',
-  '/src/App.tsx',
-  '/src/index.css'
+  '/index.html'
 ];
 
 // Install Event - Pre-cache static app shell
@@ -38,8 +35,12 @@ self.addEventListener('activate', (event) => {
 
 // Fetch Event - Stale-While-Revalidate Strategy for App Shell & Assets
 self.addEventListener('fetch', (event) => {
-  // Ignore non-GET requests or chrome-extension URLs
-  if (event.request.method !== 'GET' || event.request.url.startsWith('chrome-extension')) {
+  // Ignore non-GET requests, API requests, or chrome-extension URLs
+  if (
+    event.request.method !== 'GET' ||
+    event.request.url.startsWith('chrome-extension') ||
+    event.request.url.includes('/api/')
+  ) {
     return;
   }
 
@@ -51,8 +52,9 @@ self.addEventListener('fetch', (event) => {
         fetch(event.request)
           .then((networkResponse) => {
             if (networkResponse && networkResponse.status === 200) {
+              const responseToCache = networkResponse.clone();
               caches.open(CACHE_NAME).then((cache) => {
-                cache.put(event.request, networkResponse);
+                cache.put(event.request, responseToCache);
               });
             }
           })
@@ -84,7 +86,7 @@ self.addEventListener('fetch', (event) => {
             return caches.match('/index.html') || caches.match('/');
           }
           return new Response(
-            JSON.stringify({ offline: true, message: 'You are currently offline. Using cached PathVerse data.' }),
+            JSON.stringify({ offline: true, message: 'You are currently offline. Using cached Pathnaverse data.' }),
             { headers: { 'Content-Type': 'application/json' } }
           );
         });

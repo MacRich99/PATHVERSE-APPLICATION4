@@ -73,7 +73,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div>
             <div className="flex items-center gap-1.5">
               <h1 className="text-lg font-bold tracking-tight text-[#F2AF29]">
-                PathVerse
+                Pathnaverse
               </h1>
               <span className="text-[8px] font-bold uppercase tracking-wider text-[#F2AF29] bg-[#F2AF29]/10 px-1.5 py-0.5 rounded-full border border-[#F2AF29]/30">
                 XPRIZE

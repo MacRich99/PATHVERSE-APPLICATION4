@@ -71,7 +71,7 @@ export interface ProjectSubmission {
   submittedAt: string;
 }
 
-export interface PathverseNotification {
+export interface PathnaverseNotification {
   id: string;
   type: 'morning' | 'inactive' | 'completion' | 'milestone';
   title: string;
@@ -79,6 +79,8 @@ export interface PathverseNotification {
   timestamp: string;
   read: boolean;
 }
+
+export type PathverseNotification = PathnaverseNotification;
 
 export interface UserProfile {
   id: string;
@@ -124,7 +126,7 @@ export interface UserProfile {
   learningStreakDays?: number;
   lastActiveDate?: string;
   notificationsEnabled?: boolean;
-  notifications?: PathverseNotification[];
+  notifications?: PathnaverseNotification[];
 }
 
 export interface DiscoveredPath {
@@ -185,6 +187,10 @@ export interface PaymentRecord {
     phone: string;
     network?: string;
     referenceId?: string;
+    localAmount?: number;
+    localCurrency?: string;
+    exchangeRate?: number;
+    convertedCedis?: string;
   };
   bundleDetails?: {
     provider: string;

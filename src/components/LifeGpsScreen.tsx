@@ -196,7 +196,7 @@ export const LifeGpsScreen: React.FC<LifeGpsScreenProps> = ({
               {pacingMode === 'accelerated' && '🚀 Deep Focus Sprint: High-velocity mastery designed for rapid skill acquisition and career transitions.'}
             </p>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              PathVerse dynamically adjusts module sizes so you learn sustainably without anxiety or cognitive burnout.
+              Pathnaverse dynamically adjusts module sizes so you learn sustainably without anxiety or cognitive burnout.
             </p>
           </div>
         </div>

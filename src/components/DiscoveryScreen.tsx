@@ -55,7 +55,7 @@ export const DiscoveryScreen: React.FC<DiscoveryScreenProps> = ({
               Ready to Discover Your Path?
             </h2>
             <p className="text-xs text-slate-300 max-w-lg mx-auto leading-relaxed opacity-80">
-              PathVerse analyzes your unique interests and goals to reveal 3 personalized growth trajectories — no rigid test scores or forced choices.
+              Pathnaverse analyzes your unique interests and goals to reveal 3 personalized growth trajectories — no rigid test scores or forced choices.
             </p>
           </div>
 

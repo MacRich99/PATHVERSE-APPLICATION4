@@ -54,7 +54,7 @@ export const VerificationAssessmentModal: React.FC<VerificationAssessmentModalPr
     },
     {
       id: `${step.id}-q3`,
-      question: `How does PathVerse verify that you have mastered ${step.title}?`,
+      question: `How does Pathnaverse verify that you have mastered ${step.title}?`,
       options: [
         `By clicking a link once without reviewing it`,
         `By completing interactive concept quizzes or submitting a working practical project challenge`,
@@ -62,7 +62,7 @@ export const VerificationAssessmentModal: React.FC<VerificationAssessmentModalPr
         `By assuming completion based on time spent`
       ],
       correctIndex: 1,
-      explanation: `PathVerse progress is verified through interactive quizzes and evaluated project submissions.`
+      explanation: `Pathnaverse progress is verified through interactive quizzes and evaluated project submissions.`
     }
   ];
 
@@ -153,13 +153,13 @@ export const VerificationAssessmentModal: React.FC<VerificationAssessmentModalPr
         <div>
           <div className="flex items-center gap-2 text-xs font-bold text-[#F2AF29] uppercase tracking-widest mb-1">
             <ShieldCheck className="w-4 h-4 text-[#F2AF29]" />
-            <span>PathVerse Learning Verification</span>
+            <span>Pathnaverse Learning Verification</span>
           </div>
           <h3 className="text-2xl font-bold text-white">
             Verify Step: {step.title}
           </h3>
           <p className="text-xs text-slate-300 mt-1">
-            Pathverse does not give false completion claims. Pass this assessment (&ge; 70%) or submit a project challenge to unlock the next step in {pathTitle}.
+            Pathnaverse does not give false completion claims. Pass this assessment (&ge; 70%) or submit a project challenge to unlock the next step in {pathTitle}.
           </p>
         </div>
 
@@ -268,7 +268,7 @@ export const VerificationAssessmentModal: React.FC<VerificationAssessmentModalPr
                   <p className="text-xs text-slate-300 leading-relaxed">
                     {isQuizPassed
                       ? '🎉 Excellent work! You earned verified progress status for this step. Next step in your Life GPS is unlocked!'
-                      : 'You score was below 70%. PathVerse recommends reviewing the resources and retrying before advancing.'}
+                      : 'You score was below 70%. Pathnaverse recommends reviewing the resources and retrying before advancing.'}
                   </p>
 
                   <div className="mt-4 flex gap-3">

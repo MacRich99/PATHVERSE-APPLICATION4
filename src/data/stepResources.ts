@@ -338,7 +338,7 @@ export function generateDefaultAssessment(stepId: string, stepTitle: string, pat
           `By waiting for automated certificate issuance`
         ],
         correctIndex: 1,
-        explanation: `True mastery in PathVerse is verified when you can successfully pass assessments or submit a working practical project.`
+        explanation: `True mastery in Pathnaverse is verified when you can successfully pass assessments or submit a working practical project.`
       }
     ],
     practicalChallenge: {

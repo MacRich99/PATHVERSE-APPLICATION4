@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Lock,
   Unlock,
@@ -14,7 +14,10 @@ import {
   UserCheck,
   Zap,
   PhoneCall,
-  Check,
+  RefreshCw,
+  TrendingUp,
+  Coins,
+  ArrowRight,
 } from 'lucide-react';
 import { DiscoveredPath, UserProfile } from '../types';
 
@@ -46,10 +49,102 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   // Card State
   const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
 
-  // MTN MoMo State
+  // MTN MoMo State & Real-Time Exchange Rates
   const [momoProvider, setMomoProvider] = useState('MTN MoMo (Ghana)');
   const [momoPhone, setMomoPhone] = useState(user?.phone || '024 123 4567');
-  const [momoAmountUSD] = useState('1.00');
+  const momoAmountUSD = 1.00;
+
+  // Real-Time Exchange Rate State (Converts 1 Dollar to Cedis and other currencies)
+  const [exchangeRates, setExchangeRates] = useState<Record<string, number>>({
+    GHS: 15.65,
+    NGN: 1450.0,
+    KES: 129.2,
+    UGX: 3690.0,
+    ZAR: 18.2,
+    RWF: 1475.0,
+    XOF: 605.0,
+  });
+  const [isRateLoading, setIsRateLoading] = useState(false);
+  const [lastRateTime, setLastRateTime] = useState<string>('Live');
+  const [rateSource, setRateSource] = useState<'live' | 'cache' | 'standard'>('standard');
+
+  // Function to fetch real-time exchange rates
+  const fetchRealTimeRates = async () => {
+    setIsRateLoading(true);
+    try {
+      // 1. Try server-side endpoint first
+      const res = await fetch('/api/exchange-rate');
+      if (res.ok) {
+        const contentType = res.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          const data = await res.json();
+          if (data && data.rates && typeof data.rates.GHS === 'number') {
+            setExchangeRates(data.rates);
+            setLastRateTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+            setRateSource(data.source === 'live' ? 'live' : 'cache');
+            setIsRateLoading(false);
+            return;
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Server exchange rate endpoint warning, trying direct real-time fallback:', err);
+    }
+
+    // 2. Client-side direct public currency API fallback
+    try {
+      const fallbackRes = await fetch('https://open.er-api.com/v6/latest/USD');
+      if (fallbackRes.ok) {
+        const data = await fallbackRes.json();
+        if (data && data.rates && typeof data.rates.GHS === 'number') {
+          setExchangeRates((prev) => ({
+            ...prev,
+            GHS: data.rates.GHS,
+            NGN: data.rates.NGN || prev.NGN,
+            KES: data.rates.KES || prev.KES,
+            UGX: data.rates.UGX || prev.UGX,
+            ZAR: data.rates.ZAR || prev.ZAR,
+            RWF: data.rates.RWF || prev.RWF,
+            XOF: data.rates.XOF || prev.XOF,
+          }));
+          setLastRateTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+          setRateSource('live');
+          setIsRateLoading(false);
+          return;
+        }
+      }
+    } catch (fallbackErr) {
+      console.warn('Public exchange rate API fallback warning:', fallbackErr);
+    }
+
+    setLastRateTime('Live FX');
+    setIsRateLoading(false);
+  };
+
+  // Fetch real-time rate on modal open or switching to momo
+  useEffect(() => {
+    if (isOpen) {
+      fetchRealTimeRates();
+    }
+  }, [isOpen]);
+
+  // Determine active currency code & symbol based on selected provider
+  const getSelectedCurrencyInfo = (provider: string) => {
+    if (provider.includes('Nigeria')) return { code: 'NGN', symbol: '₦', rate: exchangeRates['NGN'] || 1450.0, name: 'Nigerian Naira' };
+    if (provider.includes('Uganda')) return { code: 'UGX', symbol: 'USh', rate: exchangeRates['UGX'] || 3690.0, name: 'Ugandan Shilling' };
+    if (provider.includes('South Africa')) return { code: 'ZAR', symbol: 'R', rate: exchangeRates['ZAR'] || 18.2, name: 'South African Rand' };
+    if (provider.includes('Rwanda')) return { code: 'RWF', symbol: 'FRw', rate: exchangeRates['RWF'] || 1475.0, name: 'Rwandan Franc' };
+    if (provider.includes('Cameroon') || provider.includes('Ivory Coast')) return { code: 'XOF', symbol: 'CFA', rate: exchangeRates['XOF'] || 605.0, name: 'West/Central African Franc' };
+    if (provider.includes('M-Pesa') || provider.includes('Kenya')) return { code: 'KES', symbol: 'KSh', rate: exchangeRates['KES'] || 129.2, name: 'Kenyan Shilling' };
+    // Default to Ghana Cedis GHS
+    return { code: 'GHS', symbol: 'GH₵', rate: exchangeRates['GHS'] || 15.65, name: 'Ghana Cedis' };
+  };
+
+  const currencyInfo = getSelectedCurrencyInfo(momoProvider);
+  const currentCedisRate = exchangeRates['GHS'] || 15.65;
+  const convertedAmountNumber = Number((momoAmountUSD * currencyInfo.rate).toFixed(2));
+  const convertedAmountFormatted = `${currencyInfo.symbol} ${convertedAmountNumber.toFixed(2)}`;
+  const cedisFormatted = `GH₵ ${(momoAmountUSD * currentCedisRate).toFixed(2)}`;
 
   if (!isOpen) return null;
 
@@ -72,7 +167,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: user.id || 'user_guest',
-          userEmail: user.email || 'guest@pathverse.app',
+          userEmail: user.email || 'guest@pathnaverse.app',
           userName: user.name || 'Learner',
           userAge: user.age,
           pathId: path.id,
@@ -110,7 +205,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
     setIsProcessing(false);
   };
 
-  // 2. MTN MoMo / Mobile Money Payment Handler
+  // 2. MTN MoMo / Mobile Money Payment Handler with Real-Time Conversion
   const handleMomoPayment = async () => {
     if (!momoPhone.trim()) {
       setError('Please enter a valid MTN MoMo phone number.');
@@ -127,14 +222,16 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: user.id || 'user_guest',
-          userEmail: user.email || 'guest@pathverse.app',
+          userEmail: user.email || 'guest@pathnaverse.app',
           userName: user.name || 'MoMo Subscriber',
           pathId: path.id,
           pathTitle: path.title,
           provider: momoProvider,
           network: 'MTN Mobile Money',
           phone: momoPhone.trim(),
-          amount: 1.00,
+          amount: momoAmountUSD,
+          localCurrency: currencyInfo.code,
+          customRate: currencyInfo.rate,
         }),
       });
 
@@ -144,7 +241,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           const data = await response.json();
 
           if (data.success) {
-            setSuccessMsg(data.message || `MTN MoMo payment of $1.00 USD approved! Reference: ${data.referenceId || 'MOMO-OK'}`);
+            setSuccessMsg(data.message || `MTN MoMo payment of ${convertedAmountFormatted} ($1.00 USD) approved! Reference: ${data.referenceId || 'MOMO-OK'}`);
             setTimeout(() => {
               onUnlockSuccess(path.id);
             }, 1200);
@@ -161,7 +258,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
 
     // Client-side Fallback for static deployments (AWS Amplify / Vercel / GitHub)
     const refCode = `MOMO-${Date.now().toString().slice(-5)}`;
-    setSuccessMsg(`MTN MoMo payment ($1.00 USD) approved on ${momoPhone.trim()}! Reference: ${refCode}`);
+    setSuccessMsg(`MTN MoMo payment of ${convertedAmountFormatted} ($1.00 USD) approved on ${momoPhone.trim()}! Reference: ${refCode}`);
     setTimeout(() => {
       onUnlockSuccess(path.id);
     }, 1200);
@@ -180,7 +277,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: user.id || 'user_guest',
-          userEmail: user.email || 'guest@pathverse.app',
+          userEmail: user.email || 'guest@pathnaverse.app',
           userName: user.name || 'Learner',
           pathId: path.id,
           pathTitle: path.title,
@@ -290,6 +387,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               onClick={() => {
                 setActiveTab('momo');
                 setError('');
+                fetchRealTimeRates();
               }}
               className={`py-2 px-2 rounded-xl font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
                 activeTab === 'momo'
@@ -298,7 +396,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               }`}
             >
               <Smartphone className="w-4 h-4" />
-              <span className="text-[10px] leading-tight">MTN MoMo ($1)</span>
+              <span className="text-[10px] leading-tight">MTN MoMo</span>
             </button>
 
             <button
@@ -339,7 +437,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               <div className="flex items-center gap-2">
                 <Gift className="w-5 h-5 text-[#F2AF29]" />
                 <div>
-                  <h4 className="text-sm font-bold text-white">PathVerse Junior Free Mode</h4>
+                  <h4 className="text-sm font-bold text-white">Pathnaverse Junior Free Mode</h4>
                   <p className="text-[10px] text-slate-400">100% Free Sponsored Access for Learners 15 & Below</p>
                 </div>
               </div>
@@ -349,7 +447,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             </div>
 
             <p className="text-xs text-slate-300 leading-relaxed">
-              PathVerse Free Mode provides 100% sponsored, free access specifically to empower young learners 15 years old and below to explore careers and learn skills without financial barriers.
+              Pathnaverse Free Mode provides 100% sponsored, free access specifically to empower young learners 15 years old and below to explore careers and learn skills without financial barriers.
             </p>
 
             {/* Age Eligibility Check Banner */}
@@ -370,18 +468,19 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                   <span>Age Requirement Notice (Your Registered Age: {userAge} yrs)</span>
                 </div>
                 <p className="text-[11px] text-amber-100/90 leading-normal">
-                  PathVerse Free Mode is strictly reserved for young learners 15 years old and below. As a learner older than 15, please use affordable MTN MoMo ($1.00 USD) or Card checkout ($1.00 USD) to unlock full routes.
+                  Pathnaverse Free Mode is strictly reserved for young learners 15 years old and below. As a learner older than 15, please use affordable MTN MoMo (Auto-converted {cedisFormatted} / $1.00 USD) or Card checkout ($1.00 USD) to unlock full routes.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-2 pt-1">
                   <button
                     onClick={() => {
                       setActiveTab('momo');
                       setError('');
+                      fetchRealTimeRates();
                     }}
                     className="flex-1 py-2 px-3 rounded-xl bg-[#F2AF29]/20 hover:bg-[#F2AF29]/30 border border-[#F2AF29]/50 text-[#F2AF29] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Smartphone className="w-3.5 h-3.5" />
-                    <span>Use MTN MoMo ($1.00)</span>
+                    <span>Use MTN MoMo ({cedisFormatted})</span>
                   </button>
                   <button
                     onClick={() => {
@@ -426,9 +525,9 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           </div>
         )}
 
-        {/* TAB 2: MTN MOMO PAYMENT */}
+        {/* TAB 2: MTN MOMO PAYMENT WITH REAL-TIME CONVERSION TO CEDIS */}
         {activeTab === 'momo' && (
-          <div className="bg-[#0B0D17] p-4 sm:p-5 rounded-2xl border border-[#F2AF29]/40 space-y-3.5">
+          <div className="bg-[#0B0D17] p-4 sm:p-5 rounded-2xl border border-[#F2AF29]/40 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[#F2AF29] flex items-center justify-center text-[#0B0D17] font-black text-xs shadow">
@@ -436,38 +535,67 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-white">MTN MoMo (Mobile Money)</h4>
-                  <p className="text-[10px] text-slate-400">Instant Mobile Payment & Prompt Authorization</p>
+                  <p className="text-[10px] text-slate-400">Real-Time Currency Conversion & Instant Prompt</p>
                 </div>
               </div>
               <span className="px-2.5 py-0.5 rounded-full bg-[#F2AF29]/20 border border-[#F2AF29]/40 text-[#F2AF29] text-[10px] font-bold uppercase tracking-wider">
-                $1.00 USD
+                $1.00 USD Base
               </span>
             </div>
 
-            {/* Price & Merchant Banner */}
-            <div className="p-3 rounded-xl bg-[#1C1F37] border border-[#F2AF29]/30 flex items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <span className="text-[9px] uppercase font-bold text-slate-400 tracking-wider block">
-                  MoMo Pay Route Pass
-                </span>
-                <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <span className="text-[#F2AF29] font-black text-sm">$1.00 USD</span>
-                  <span className="text-slate-400">≈</span>
-                  <span className="text-emerald-400 font-bold text-xs">
-                    GHS 15.00 / NGN 1,500 / UGX 3,800
+            {/* Real-Time Exchange Rate Live Banner */}
+            <div className="p-3 rounded-2xl bg-gradient-to-r from-[#1C1F37] to-[#151728] border border-[#F2AF29]/30 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0" />
+                  <span className="text-[10px] font-extrabold uppercase text-emerald-400 tracking-wider">
+                    Real-Time FX Auto-Conversion
+                  </span>
+                </div>
+                <button
+                  onClick={fetchRealTimeRates}
+                  disabled={isRateLoading}
+                  className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-[#F2AF29] transition-colors cursor-pointer"
+                  title="Refresh live exchange rate"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isRateLoading ? 'animate-spin text-[#F2AF29]' : ''}`} />
+                  <span>{isRateLoading ? 'Updating...' : `Live (${lastRateTime})`}</span>
+                </button>
+              </div>
+
+              {/* Large Conversion Display: 1 Dollar -> Cedis */}
+              <div className="p-2.5 rounded-xl bg-[#0B0D17] border border-white/5 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="text-center px-2 py-1 rounded-lg bg-white/5">
+                    <span className="text-[9px] uppercase font-bold text-slate-400 block">USD Base</span>
+                    <span className="text-xs font-black text-white">$1.00 USD</span>
+                  </div>
+
+                  <ArrowRight className="w-4 h-4 text-[#F2AF29] shrink-0" />
+
+                  <div className="text-center px-2.5 py-1 rounded-lg bg-[#F2AF29]/15 border border-[#F2AF29]/30">
+                    <span className="text-[9px] uppercase font-bold text-[#F2AF29] block">
+                      {currencyInfo.code === 'GHS' ? 'Cedis Total' : `${currencyInfo.code} Total`}
+                    </span>
+                    <span className="text-sm font-black text-[#F2AF29]">
+                      {convertedAmountFormatted}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-right pl-2">
+                  <span className="text-[9px] text-slate-400 block font-mono">
+                    1 USD = {currencyInfo.symbol} {currencyInfo.rate.toFixed(2)}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[9px] font-bold">
+                    <TrendingUp className="w-2.5 h-2.5" />
+                    <span>Auto-Applied</span>
                   </span>
                 </div>
               </div>
-
-              <div className="text-right">
-                <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold flex items-center gap-1">
-                  <Zap className="w-3 h-3 text-emerald-400" />
-                  <span>Instant Prompt</span>
-                </span>
-              </div>
             </div>
 
-            <div className="space-y-2.5 text-xs">
+            <div className="space-y-3 text-xs">
               {/* Network / Country Selector */}
               <div>
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
@@ -476,18 +604,18 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                 <select
                   value={momoProvider}
                   onChange={(e) => setMomoProvider(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#1C1F37] border border-white/10 text-white text-xs focus:outline-none focus:border-[#F2AF29]"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#1C1F37] border border-white/10 text-white text-xs focus:outline-none focus:border-[#F2AF29] cursor-pointer"
                 >
-                  <option value="MTN MoMo (Ghana)">MTN MoMo — Ghana (024, 054, 055, 059, 025)</option>
-                  <option value="MTN MoMo (Nigeria)">MTN MoMo / MoMo PSB — Nigeria</option>
-                  <option value="MTN MoMo (Uganda)">MTN Mobile Money — Uganda</option>
-                  <option value="MTN MoMo (South Africa)">MTN MoMo — South Africa</option>
-                  <option value="MTN MoMo (Cameroon)">MTN Mobile Money — Cameroon</option>
-                  <option value="MTN MoMo (Rwanda)">MTN Mobile Money — Rwanda</option>
-                  <option value="MTN MoMo (Ivory Coast)">MTN Mobile Money — Côte d&apos;Ivoire</option>
-                  <option value="Telecel Cash (Vodafone)">Telecel Cash (Vodafone Cash)</option>
-                  <option value="AirtelTigo / Airtel Money">AirtelTigo Money / Airtel Money</option>
-                  <option value="Safaricom M-Pesa">Safaricom M-Pesa</option>
+                  <option value="MTN MoMo (Ghana)">MTN MoMo — Ghana (Auto-converts 1 USD → Ghana Cedis GH₵)</option>
+                  <option value="Telecel Cash (Vodafone)">Telecel Cash (Vodafone Cash) — Ghana (GH₵)</option>
+                  <option value="AirtelTigo / Airtel Money">AirtelTigo Money — Ghana (GH₵)</option>
+                  <option value="MTN MoMo (Nigeria)">MTN MoMo / MoMo PSB — Nigeria (₦ NGN)</option>
+                  <option value="MTN MoMo (Uganda)">MTN Mobile Money — Uganda (USh UGX)</option>
+                  <option value="MTN MoMo (South Africa)">MTN MoMo — South Africa (R ZAR)</option>
+                  <option value="MTN MoMo (Cameroon)">MTN Mobile Money — Cameroon (CFA XOF)</option>
+                  <option value="MTN MoMo (Rwanda)">MTN Mobile Money — Rwanda (FRw RWF)</option>
+                  <option value="MTN MoMo (Ivory Coast)">MTN Mobile Money — Côte d&apos;Ivoire (CFA XOF)</option>
+                  <option value="Safaricom M-Pesa">Safaricom M-Pesa — Kenya (KSh KES)</option>
                 </select>
               </div>
 
@@ -506,26 +634,29 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#1C1F37] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-[#F2AF29]"
                   />
                 </div>
-                <p className="text-[10px] text-slate-400 mt-1 pl-1">
-                  A USSD push notification will be sent to this phone to enter your MoMo PIN and approve.
-                </p>
+                <div className="p-2.5 rounded-xl bg-[#1C1F37] border border-white/5 mt-2 flex items-start gap-2 text-[11px] text-slate-300">
+                  <Zap className="w-4 h-4 text-[#F2AF29] shrink-0 mt-0.5" />
+                  <p className="leading-snug">
+                    A USSD prompt for <strong className="text-white font-bold">{convertedAmountFormatted}</strong> ($1.00 USD) will be sent instantly to <strong className="text-[#F2AF29] font-mono">{momoPhone || 'your phone'}</strong>. Simply enter your MoMo PIN to authorize.
+                  </p>
+                </div>
               </div>
             </div>
 
             <button
               onClick={handleMomoPayment}
               disabled={isProcessing}
-              className="w-full py-3.5 rounded-2xl bg-[#F2AF29] hover:bg-[#e09e1e] disabled:opacity-50 text-[#0B0D17] font-bold text-xs uppercase tracking-wider shadow-lg shadow-[#F2AF29]/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3.5 rounded-2xl bg-[#F2AF29] hover:bg-[#e09e1e] disabled:opacity-50 text-[#0B0D17] font-black text-xs uppercase tracking-wider shadow-lg shadow-[#F2AF29]/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               {isProcessing ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-[#0B0D17]" />
-                  <span>Authorizing MTN MoMo ($1.00 USD)...</span>
+                  <span>Authorizing {convertedAmountFormatted} ($1.00 USD)...</span>
                 </>
               ) : (
                 <>
-                  <Zap className="w-4 h-4 text-[#0B0D17]" />
-                  <span>Pay $1.00 with MTN MoMo & Unlock</span>
+                  <Coins className="w-4 h-4 text-[#0B0D17]" />
+                  <span>Pay {convertedAmountFormatted} ($1.00 USD) with MTN MoMo & Unlock</span>
                 </>
               )}
             </button>
@@ -613,7 +744,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
         {/* Footer Guarantee */}
         <div className="flex items-center justify-center gap-1.5 text-[10px] text-slate-400 uppercase tracking-widest pt-1">
           <ShieldCheck className="w-3.5 h-3.5 text-[#F2AF29]" />
-          <span>Inclusive Global Access • Free Mode • MTN MoMo • Cards</span>
+          <span>Inclusive Global Access • Free Mode • Real-Time MTN MoMo • Cards</span>
         </div>
       </div>
     </div>

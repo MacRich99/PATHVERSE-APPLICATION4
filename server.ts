@@ -13,7 +13,7 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 let aiClient: GoogleGenAI | null = null;
 
 function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || (process.env as any).VITR_GEMINI_API_KEY;
   if (!aiClient && apiKey) {
     try {
       aiClient = new GoogleGenAI({
@@ -31,23 +31,44 @@ function getGeminiClient(): GoogleGenAI | null {
   return aiClient;
 }
 
-// Resilient helper function to try candidate models upon 404 or 429 quota exhaustion
+// Resilient helper function to try candidate models with backoff retry upon 503, 429, or model exhaustion
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function generateContentWithFallback(ai: GoogleGenAI, options: { contents: any; config?: any }) {
-  const modelsToTry = ['gemini-3.7-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+  const modelsToTry = [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-3.7-flash',
+    'gemini-1.5-flash',
+  ];
   let lastError: any = null;
 
   for (const model of modelsToTry) {
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: options.contents,
-        config: options.config,
-      });
-      return response;
-    } catch (err: any) {
-      lastError = err;
-      const statusMsg = err?.status || err?.code || err?.message || 'Error';
-      console.warn(`Gemini model '${model}' failed (${statusMsg}). Trying fallback model...`);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: options.contents,
+          config: options.config,
+        });
+        return response;
+      } catch (err: any) {
+        lastError = err;
+        const statusMsg = err?.status || err?.code || err?.message || 'Error';
+        const isTransient =
+          String(statusMsg).includes('503') ||
+          String(statusMsg).includes('429') ||
+          String(statusMsg).includes('overloaded') ||
+          String(statusMsg).includes('UNAVAILABLE') ||
+          String(statusMsg).includes('RESOURCE_EXHAUSTED');
+
+        if (attempt < 2 && isTransient) {
+          await delay(350 * attempt);
+          continue;
+        }
+        console.warn(`Gemini model '${model}' attempt ${attempt} failed (${statusMsg}). Trying next candidate...`);
+        break;
+      }
     }
   }
   throw lastError;
@@ -69,6 +90,10 @@ interface StoredPayment {
     phone: string;
     network?: string;
     referenceId?: string;
+    localAmount?: number;
+    localCurrency?: string;
+    exchangeRate?: number;
+    convertedCedis?: string;
   };
   bundleDetails?: {
     provider: string;
@@ -281,12 +306,12 @@ const communityPosts: CommunityPostServer[] = [
   {
     id: 'post-init-2',
     authorId: 'user_admin_01',
-    authorName: 'PathVerse Admin',
-    authorEmail: 'admin@pathverse.app',
+    authorName: 'Pathnaverse Admin',
+    authorEmail: 'admin@pathnaverse.app',
     authorRole: 'admin',
     authorYearBadge: 'League of 2026',
     authorFieldOfStudy: 'System & Operations',
-    content: 'Welcome to the global PathVerse network! Your progress and activities are now automatically saved across sessions, so you can resume anytime right where you stopped. Feel free to upload your profile picture and share your progress below!',
+    content: 'Welcome to the global Pathnaverse network! Your progress and activities are now automatically saved across sessions, so you can resume anytime right where you stopped. Feel free to upload your profile picture and share your progress below!',
     category: 'Discussion',
     likesCount: 32,
     likedByEmails: ['alex.m@example.com', 'kwame.a@example.com', 'priya.k@example.com'],
@@ -321,7 +346,7 @@ app.post('/api/community/posts', (req, res) => {
     id: `post-${Date.now()}`,
     authorId: authorId || `user_${Date.now()}`,
     authorName,
-    authorEmail: authorEmail || 'learner@pathverse.app',
+    authorEmail: authorEmail || 'learner@pathnaverse.app',
     authorAvatarUrl: authorAvatarUrl || '',
     authorRole: authorRole || 'user',
     authorYearBadge: authorYearBadge || 'League of 2026',
@@ -348,7 +373,7 @@ app.post('/api/community/posts/:id/like', (req, res) => {
     return res.status(404).json({ error: 'Post not found' });
   }
 
-  const email = (userEmail || 'user@pathverse.app').toLowerCase();
+  const email = (userEmail || 'user@pathnaverse.app').toLowerCase();
   const index = post.likedByEmails.indexOf(email);
 
   if (index > -1) {
@@ -387,14 +412,108 @@ app.post('/api/community/posts/:id/comment', (req, res) => {
   res.json({ success: true, comment: newComment });
 });
 
-app.post('/api/community/join-year-badge', (req, res) => {
-  const { userId, yearBadge, fieldOfStudy } = req.body;
-  res.json({ success: true, userId, yearBadge, fieldOfStudy });
-});
-
 // Healthcheck
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', hasGeminiKey: !!process.env.GEMINI_API_KEY, timestamp: new Date().toISOString() });
+});
+
+// Real-Time Exchange Rate Cache & API Endpoint (Converts 1 USD to Ghana Cedis GHS in real-time)
+interface ExchangeRateCache {
+  rates: Record<string, number>;
+  timestamp: number;
+  source: 'live' | 'fallback';
+}
+
+let exchangeRateCache: ExchangeRateCache | null = null;
+const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes cache
+
+async function getLiveExchangeRates(): Promise<{ rates: Record<string, number>; source: 'live' | 'fallback'; timestamp: string }> {
+  const now = Date.now();
+  if (exchangeRateCache && now - exchangeRateCache.timestamp < CACHE_TTL_MS) {
+    return {
+      rates: exchangeRateCache.rates,
+      source: exchangeRateCache.source,
+      timestamp: new Date(exchangeRateCache.timestamp).toISOString(),
+    };
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    const response = await fetch('https://open.er-api.com/v6/latest/USD', {
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (response.ok) {
+      const data = await response.json();
+      if (data && data.rates && typeof data.rates.GHS === 'number') {
+        exchangeRateCache = {
+          rates: {
+            GHS: data.rates.GHS,
+            NGN: data.rates.NGN || 1400.0,
+            KES: data.rates.KES || 129.2,
+            UGX: data.rates.UGX || 3690.0,
+            ZAR: data.rates.ZAR || 18.2,
+            RWF: data.rates.RWF || 1475.0,
+            XOF: data.rates.XOF || 605.0,
+          },
+          timestamp: now,
+          source: 'live',
+        };
+        return {
+          rates: exchangeRateCache.rates,
+          source: 'live',
+          timestamp: new Date(now).toISOString(),
+        };
+      }
+    }
+  } catch (err: any) {
+    console.warn('Real-time currency API fetch warning (using cached/fallback rates):', err?.message || err);
+  }
+
+  // Resilient fallback rates if external API is unreachable
+  const fallbackRates = {
+    GHS: 15.65,
+    NGN: 1450.0,
+    KES: 129.2,
+    UGX: 3690.0,
+    ZAR: 18.2,
+    RWF: 1475.0,
+    XOF: 605.0,
+  };
+
+  if (!exchangeRateCache) {
+    exchangeRateCache = {
+      rates: fallbackRates,
+      timestamp: now,
+      source: 'fallback',
+    };
+  }
+
+  return {
+    rates: exchangeRateCache.rates,
+    source: exchangeRateCache.source,
+    timestamp: new Date(exchangeRateCache.timestamp).toISOString(),
+  };
+}
+
+app.get('/api/exchange-rate', async (req, res) => {
+  const data = await getLiveExchangeRates();
+  const cedisRate = data.rates.GHS || 15.65;
+  const usdAmount = Number(req.query.amount) || 1.0;
+  const cedisAmount = (usdAmount * cedisRate).toFixed(2);
+
+  res.json({
+    base: 'USD',
+    amountUSD: usdAmount,
+    rates: data.rates,
+    cedisPerDollar: cedisRate,
+    cedisAmount: Number(cedisAmount),
+    formattedGHS: `GH₵ ${cedisAmount}`,
+    source: data.source,
+    timestamp: data.timestamp,
+  });
 });
 
 // Prompt 3: AI Discovery Engine Route
@@ -546,7 +665,7 @@ app.post('/api/gemini/life-gps', async (req, res) => {
 
   const ai = getGeminiClient();
 
-  const systemInstruction = `You are the PathVerse Life GPS AI guide.
+  const systemInstruction = `You are the Pathnaverse Life GPS AI guide.
 Given a user's profile and their chosen path (which may be in Technology, Healthcare, Business, Design, Law, Psychology, Science, Engineering, Trades, or Humanities), generate a stress-free, empowering 6-9 step sequential journey tailored strictly to "${pathTitle}".
 Make the route encouraging, manageable, and structured into stress-free phases (e.g. "Foundations", "Core Skills", "Practical Application", "Career & Portfolio Launch").
 Also generate ONE specific, practical starter project matched to this exact field with project name, description, and key skills.`;
@@ -740,7 +859,7 @@ app.post('/api/gemini/mentor', async (req, res) => {
 
   const ai = getGeminiClient();
 
-  const systemInstruction = `You are PathVerse AI Mentor, a empathetic, warm, encouraging, and highly accessible career and life mentor for youth ages 12-25 globally.
+  const systemInstruction = `You are Pathnaverse AI Mentor, a empathetic, warm, encouraging, and highly accessible career and life mentor for youth ages 12-25 globally.
 Your purpose is to answer questions about careers, skills, projects, learning resources, and life guidance.
 Core Philosophy: "Guide, don't dictate" — offer perspective, encourage curiosity, and never force a single rigid answer.
 Multilingual Support: Respond fluently in whatever language the user speaks or requests (including Twi, Spanish, Hindi, French, English, Swahili, Portuguese, etc.).
@@ -765,7 +884,7 @@ ${chatContext}
 
 User Message: "${message}"
 
-Respond directly as PathVerse AI Mentor:`;
+Respond directly as Pathnaverse AI Mentor:`;
 
       const response = await generateContentWithFallback(ai, {
         contents: fullPrompt,
@@ -799,7 +918,7 @@ app.post('/api/gemini/generate-course', async (req, res) => {
 
   const ai = getGeminiClient();
 
-  const systemInstruction = `You are PathVerse AI Curriculum Architect, designed to create world-class courses spanning ALL fields of study (Technology, Healthcare & Nursing, Business & Finance, Law & Public Policy, Design & Creative Arts, Engineering & Physics, Psychology & Wellness, Sciences, and Trades).
+  const systemInstruction = `You are Pathnaverse AI Curriculum Architect, designed to create world-class courses spanning ALL fields of study (Technology, Healthcare & Nursing, Business & Finance, Law & Public Policy, Design & Creative Arts, Engineering & Physics, Psychology & Wellness, Sciences, and Trades).
 Your task is to generate a comprehensive, 100% UNIQUE full study course specifically tailored for the topic "${topic}".
 
 CRITICAL INSTRUCTIONS FOR HIGH SPECIFICITY & MULTI-DISCIPLINARY EXCELLENCE:
@@ -937,7 +1056,7 @@ Return a JSON object matching this structure:
       "explanation": "Detailed explanation"
     }
   ],
-  "workplaceStarterCode": "<!DOCTYPE html>\\n<html>\\n<head>\\n<style>body { font-family: sans-serif; padding: 20px; background: #0b0d17; color: #fff; } h1 { color: #f2af29; } .card { background: #1c1f37; padding: 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); }</style>\\n</head>\\n<body>\\n<h1>Live Demo Workplace</h1>\\n<div class='card'>\\n<p>Edit this code in the live workplace playground!</p>\\n<button onclick='alert(\"Hello from PathVerse!\")'>Test Action</button>\\n</div>\\n</body>\\n</html>",
+  "workplaceStarterCode": "<!DOCTYPE html>\\n<html>\\n<head>\\n<style>body { font-family: sans-serif; padding: 20px; background: #0b0d17; color: #fff; } h1 { color: #f2af29; } .card { background: #1c1f37; padding: 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); }</style>\\n</head>\\n<body>\\n<h1>Live Demo Workplace</h1>\\n<div class='card'>\\n<p>Edit this code in the live workplace playground!</p>\\n<button onclick='alert(\"Hello from Pathnaverse!\")'>Test Action</button>\\n</div>\\n</body>\\n</html>",
   "badge": {
     "id": "badge-course-master",
     "badgeName": "${topic} Certified Master",
@@ -1125,7 +1244,7 @@ Return a JSON object matching this structure:
 </head>
 <body>
   <header>
-    <h1>Welcome to PathVerse</h1>
+    <h1>Welcome to Pathnaverse</h1>
     <nav>
       <a href="#about">About</a>
       <a href="#courses">Courses</a>
@@ -1140,7 +1259,7 @@ Return a JSON object matching this structure:
   </main>
   
   <footer>
-    <p>&copy; 2026 PathVerse Learning</p>
+    <p>&copy; 2026 Pathnaverse Learning</p>
   </footer>
 </body>
 </html>`
@@ -1374,7 +1493,7 @@ Return a JSON object matching this structure:
       }
     ],
     workplaceStarterCode: isHtmlCss
-      ? `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <style>\n    body {\n      font-family: 'Segoe UI', system-ui, sans-serif;\n      background-color: #0B0D17;\n      color: #FFFFFF;\n      padding: 30px;\n      margin: 0;\n    }\n    .card {\n      background-color: #1C1F37;\n      border: 1px solid rgba(242, 175, 41, 0.4);\n      border-radius: 16px;\n      padding: 24px;\n      max-width: 500px;\n      margin: 0 auto;\n      box-shadow: 0 10px 30px rgba(0,0,0,0.5);\n    }\n    h1 { color: #F2AF29; margin-top: 0; font-size: 24px; }\n    p { color: #CBD5E1; line-height: 1.6; }\n    .btn {\n      background-color: #F2AF29;\n      color: #0B0D17;\n      border: none;\n      padding: 10px 20px;\n      font-weight: bold;\n      border-radius: 10px;\n      cursor: pointer;\n      transition: transform 0.2s;\n    }\n    .btn:hover { transform: translateY(-2px); }\n  </style>\n</head>\n<body>\n  <div class="card">\n    <h1>Live Workplace Playground</h1>\n    <p>Welcome to the interactive PathVerse code workplace! Modify HTML and CSS here to see instant real-time live preview.</p>\n    <button class="btn" onclick="alert('Congratulations on practicing!')">Test Interactive Action</button>\n  </div>\n</body>\n</html>`
+      ? `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <style>\n    body {\n      font-family: 'Segoe UI', system-ui, sans-serif;\n      background-color: #0B0D17;\n      color: #FFFFFF;\n      padding: 30px;\n      margin: 0;\n    }\n    .card {\n      background-color: #1C1F37;\n      border: 1px solid rgba(242, 175, 41, 0.4);\n      border-radius: 16px;\n      padding: 24px;\n      max-width: 500px;\n      margin: 0 auto;\n      box-shadow: 0 10px 30px rgba(0,0,0,0.5);\n    }\n    h1 { color: #F2AF29; margin-top: 0; font-size: 24px; }\n    p { color: #CBD5E1; line-height: 1.6; }\n    .btn {\n      background-color: #F2AF29;\n      color: #0B0D17;\n      border: none;\n      padding: 10px 20px;\n      font-weight: bold;\n      border-radius: 10px;\n      cursor: pointer;\n      transition: transform 0.2s;\n    }\n    .btn:hover { transform: translateY(-2px); }\n  </style>\n</head>\n<body>\n  <div class="card">\n    <h1>Live Workplace Playground</h1>\n    <p>Welcome to the interactive Pathnaverse code workplace! Modify HTML and CSS here to see instant real-time live preview.</p>\n    <button class="btn" onclick="alert('Congratulations on practicing!')">Test Interactive Action</button>\n  </div>\n</body>\n</html>`
       : `<!DOCTYPE html>\n<html>\n<head>\n  <style>body { font-family: sans-serif; background: #0b0d17; color: #fff; padding: 20px; } .box { background: #1c1f37; padding: 20px; border-radius: 12px; border: 1px solid #f2af29; }</style>\n</head>\n<body>\n  <div class="box">\n    <h2 style="color: #f2af29;">${topic} Workplace</h2>\n    <p>Experiment with code snippets in real time!</p>\n  </div>\n</body>\n</html>`,
     badge: {
       id: `badge-${Date.now()}`,
@@ -1422,7 +1541,7 @@ app.post('/api/stripe/checkout', async (req, res) => {
   const newPayment: StoredPayment = {
     id: `pay_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     userId,
-    userEmail: userEmail || 'user@pathverse.app',
+    userEmail: userEmail || 'user@pathnaverse.app',
     userName: userName || 'Learner',
     pathId,
     pathTitle: pathTitle || 'Unlocked Life GPS Path',
@@ -1465,9 +1584,11 @@ app.post('/api/momo/checkout', async (req, res) => {
     pathId,
     pathTitle,
     phone,
-    provider = 'MTN MoMo',
+    provider = 'MTN MoMo (Ghana)',
     network = 'MTN Mobile Money',
     amount = 1.00,
+    localCurrency = 'GHS',
+    customRate,
   } = req.body;
 
   if (!userId || !pathId || !phone) {
@@ -1475,12 +1596,18 @@ app.post('/api/momo/checkout', async (req, res) => {
   }
 
   const payAmount = Number(amount) || 1.00;
+  const ratesData = await getLiveExchangeRates();
+  const liveCedisRate = ratesData.rates.GHS || 15.65;
+  const effectiveRate = Number(customRate) || (localCurrency === 'GHS' ? liveCedisRate : ratesData.rates[localCurrency] || liveCedisRate);
+  const calculatedLocalAmount = Number((payAmount * effectiveRate).toFixed(2));
+  const formattedLocal = localCurrency === 'GHS' ? `GH₵ ${calculatedLocalAmount.toFixed(2)}` : `${localCurrency} ${calculatedLocalAmount.toFixed(2)}`;
+
   const referenceId = `MOMO-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
 
   const newPayment: StoredPayment = {
     id: `momo_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     userId,
-    userEmail: userEmail || 'learner@pathverse.app',
+    userEmail: userEmail || 'learner@pathnaverse.app',
     userName: userName || 'MoMo Subscriber',
     pathId,
     pathTitle: pathTitle || 'Unlocked Life GPS Path',
@@ -1492,6 +1619,10 @@ app.post('/api/momo/checkout', async (req, res) => {
       phone,
       network,
       referenceId,
+      localAmount: calculatedLocalAmount,
+      localCurrency,
+      exchangeRate: effectiveRate,
+      convertedCedis: formattedLocal,
     },
     timestamp: new Date().toISOString(),
     status: 'completed',
@@ -1501,9 +1632,14 @@ app.post('/api/momo/checkout', async (req, res) => {
 
   return res.json({
     success: true,
-    message: `MTN MoMo payment of $${payAmount.toFixed(2)} USD successfully approved! Reference: ${referenceId}`,
+    message: `MTN MoMo payment of ${formattedLocal} ($${payAmount.toFixed(2)} USD) successfully approved! Reference: ${referenceId}`,
     referenceId,
     amount: payAmount,
+    amountUSD: payAmount,
+    convertedLocal: formattedLocal,
+    cedisAmount: calculatedLocalAmount,
+    exchangeRate: effectiveRate,
+    currencyLocal: localCurrency,
     payment: newPayment,
   });
 });
@@ -1516,7 +1652,7 @@ app.post('/api/data-bundle/checkout', async (req, res) => {
   const newPayment: StoredPayment = {
     id: `momo_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     userId: userId || 'user_guest',
-    userEmail: userEmail || 'learner@pathverse.app',
+    userEmail: userEmail || 'learner@pathnaverse.app',
     userName: userName || 'MoMo Subscriber',
     pathId: pathId || 'path_unlocked',
     pathTitle: pathTitle || 'Unlocked Life GPS Path',
@@ -1563,7 +1699,7 @@ app.post('/api/free-mode/unlock', async (req, res) => {
   const newPayment: StoredPayment = {
     id: `free_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     userId,
-    userEmail: userEmail || 'learner@pathverse.app',
+    userEmail: userEmail || 'learner@pathnaverse.app',
     userName: userName || 'Global Scholar',
     pathId,
     pathTitle: pathTitle || 'Unlocked Life GPS Path',
@@ -1727,7 +1863,7 @@ app.post('/api/gemini/step-assessment', async (req, res) => {
 
   const ai = getGeminiClient();
 
-  const systemInstruction = `You are PathVerse AI Evaluator. Your goal is to verify that a learner has genuinely understood and retained concepts from "${stepTitle}" in the career path "${pathTitle}".
+  const systemInstruction = `You are Pathnaverse AI Evaluator. Your goal is to verify that a learner has genuinely understood and retained concepts from "${stepTitle}" in the career path "${pathTitle}".
 Generate EXACTLY 3-4 multiple choice questions and 1 practical challenge assignment.
 Rules:
 1. Questions must test core principles, practical understanding, and real-world application in ${pathTitle}.
@@ -1848,7 +1984,7 @@ Return JSON:
       },
       {
         id: `${stepId}-q3`,
-        question: `How do you verify mastery in PathVerse?`,
+        question: `How do you verify mastery in Pathnaverse?`,
         options: [
           `By opening a link once`,
           `By completing an assessment quiz or submitting a verified project challenge`,
@@ -1856,7 +1992,7 @@ Return JSON:
           `By waiting for manual verification`
         ],
         correctIndex: 1,
-        explanation: `PathVerse progress is verified through interactive quizzes and project evaluations.`
+        explanation: `Pathnaverse progress is verified through interactive quizzes and project evaluations.`
       }
     ],
     practicalChallenge: {
@@ -1878,7 +2014,7 @@ app.post('/api/gemini/evaluate-project', async (req, res) => {
 
   const ai = getGeminiClient();
 
-  const systemInstruction = `You are PathVerse AI Senior Project Evaluator. Evaluate the learner's project submission objectively and encouragingly.
+  const systemInstruction = `You are Pathnaverse AI Senior Project Evaluator. Evaluate the learner's project submission objectively and encouragingly.
 Give a score percentage (0-100), set isPassed (true if score >= 70), provide 2-3 sentences of constructive feedback, highlight 2 key strengths, and list 1-2 recommended areas for improvement.`;
 
   const userPrompt = `Project Title: "${projectTitle || stepTitle || 'Practical Challenge'}"
@@ -1976,7 +2112,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`PathVerse Express Server running on http://0.0.0.0:${PORT}`);
+    console.log(`Pathnaverse Express Server running on http://0.0.0.0:${PORT}`);
   });
 }
 

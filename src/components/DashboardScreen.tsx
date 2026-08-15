@@ -62,7 +62,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               {getGreeting()}, {user.name || 'Learner'} 👋
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Welcome to PathVerse
+              Welcome to Pathnaverse
             </h2>
             <p className="text-xs opacity-80 text-[#F2AF29] font-medium mt-1">
               Guidance for 3 billion • The map we wish we had.
