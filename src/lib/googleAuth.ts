@@ -12,16 +12,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 export const auth = getAuth(app);
 
-export const CONTACTS_SCOPES = [
-  'https://www.googleapis.com/auth/contacts',
-  'https://www.googleapis.com/auth/contacts.readonly',
-  'https://www.googleapis.com/auth/user.emails.read',
-  'https://www.googleapis.com/auth/user.phonenumbers.read',
-  'https://www.googleapis.com/auth/user.organization.read',
-];
-
 const provider = new GoogleAuthProvider();
-CONTACTS_SCOPES.forEach((scope) => provider.addScope(scope));
 
 let isSigningIn = false;
 let cachedAccessToken: string | null = null;
@@ -50,11 +41,9 @@ export const googleSignIn = async (): Promise<{ user: User; accessToken: string 
     isSigningIn = true;
     const result = await signInWithPopup(auth, provider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) {
-      throw new Error('Failed to retrieve access token from Google authentication.');
-    }
+    const token = credential?.accessToken || (await result.user.getIdToken());
 
-    cachedAccessToken = credential.accessToken;
+    cachedAccessToken = token;
     return { user: result.user, accessToken: cachedAccessToken };
   } catch (error: any) {
     console.error('Google Sign In Error:', error);

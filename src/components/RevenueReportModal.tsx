@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { DollarSign, X, ShieldCheck, Download, RefreshCw, BarChart2, CheckCircle2, Smartphone, Gift, CreditCard } from 'lucide-react';
+import { DollarSign, X, ShieldCheck, Download, RefreshCw, Smartphone, Gift, CreditCard, Zap } from 'lucide-react';
 import { PaymentRecord, UserProfile } from '../types';
 
 interface RevenueReportModalProps {
@@ -17,15 +17,15 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
     summary: {
       totalRevenueUSD: number;
       cardRevenueUSD?: number;
+      momoRevenueUSD?: number;
       bundleRevenueUSD?: number;
-      totalMbConverted?: number;
       totalTransactions: number;
       pricePerPath: number;
-      conversionRate?: string;
       currency: string;
       breakdown?: {
         cardCount: number;
-        dataBundleCount: number;
+        momoCount?: number;
+        dataBundleCount?: number;
         freeModeSponsoredCount: number;
       };
       generatedAt: string;
@@ -58,16 +58,15 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
         setReportData({
           summary: {
             totalRevenueUSD: 3.00,
-            cardRevenueUSD: 2.00,
-            bundleRevenueUSD: 1.00,
-            totalMbConverted: 100,
+            cardRevenueUSD: 1.00,
+            momoRevenueUSD: 2.00,
             totalTransactions: 3,
             pricePerPath: 1.00,
-            conversionRate: '1 MB = $0.01 USD',
             currency: 'USD',
             breakdown: {
-              cardCount: 2,
-              dataBundleCount: 1,
+              cardCount: 1,
+              momoCount: 2,
+              dataBundleCount: 2,
               freeModeSponsoredCount: 1,
             },
             generatedAt: new Date().toISOString(),
@@ -87,7 +86,7 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
               status: 'completed',
             },
             {
-              id: 'pay_bundle_202',
+              id: 'pay_momo_202',
               userId: 'usr_102',
               userName: 'Kofi Mensah',
               userEmail: 'kofi.mensah@example.com',
@@ -95,8 +94,8 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
               pathTitle: 'Full-Stack Software Engineer',
               amount: 1.00,
               currency: 'USD',
-              paymentMethod: 'data_bundle',
-              bundleDetails: { provider: 'MTN Ghana', phoneOrPin: '+233 24 123 4567', bundleMb: 100 },
+              paymentMethod: 'momo',
+              momoDetails: { provider: 'MTN MoMo (Ghana)', phone: '+233 24 123 4567', network: 'MTN Mobile Money', referenceId: 'MOMO-GH-98214' },
               timestamp: new Date(Date.now() - 86400000).toISOString(),
               status: 'completed',
             },
@@ -176,6 +175,9 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
     document.body.removeChild(link);
   };
 
+  const momoRev = reportData?.summary?.momoRevenueUSD ?? reportData?.summary?.bundleRevenueUSD ?? 0;
+  const momoCount = reportData?.summary?.breakdown?.momoCount ?? reportData?.summary?.breakdown?.dataBundleCount ?? 0;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0D17]/90 backdrop-blur-md animate-fade-in">
       <div className="relative w-full max-w-2xl bg-[#1C1F37] border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl overflow-hidden space-y-6 max-h-[90vh] flex flex-col">
@@ -223,13 +225,13 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
 
               <div className="p-4 rounded-2xl bg-[#0B0D17] border border-[#F2AF29]/30">
                 <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest block mb-1">
-                  Data Converted Money
+                  MTN MoMo Revenue
                 </span>
                 <span className="text-2xl font-black text-emerald-400">
-                  ${(reportData?.summary?.bundleRevenueUSD ?? 0).toFixed(2)}
+                  ${momoRev.toFixed(2)}
                 </span>
                 <span className="text-[9px] text-[#F2AF29] block mt-0.5 font-bold">
-                  {reportData?.summary?.totalMbConverted ?? 0} MB Liquidated
+                  {momoCount} MoMo Payments
                 </span>
               </div>
 
@@ -253,8 +255,8 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
                     <span className="text-white">{reportData?.summary?.breakdown?.cardCount ?? 0}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Data Bundle:</span>
-                    <span className="text-[#F2AF29]">{reportData?.summary?.breakdown?.dataBundleCount ?? 0}</span>
+                    <span>MTN MoMo:</span>
+                    <span className="text-[#F2AF29]">{momoCount}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Free Mode:</span>
@@ -293,7 +295,9 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
                   </thead>
                   <tbody className="divide-y divide-white/5 font-mono text-[11px]">
                     {(reportData?.payments || []).map((p) => {
-                      const method = p.paymentMethod || 'card';
+                      const isMomo = p.paymentMethod === 'momo' || p.paymentMethod === 'data_bundle';
+                      const isFree = p.paymentMethod === 'free_mode_sponsored';
+
                       return (
                         <tr key={p.id} className="hover:bg-white/5">
                           <td className="p-3 font-sans">
@@ -304,12 +308,12 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
                             {p.pathTitle}
                           </td>
                           <td className="p-3 font-sans">
-                            {method === 'data_bundle' ? (
+                            {isMomo ? (
                               <span className="px-2 py-0.5 rounded bg-[#F2AF29]/20 border border-[#F2AF29]/40 text-[#F2AF29] text-[9px] font-bold uppercase flex items-center gap-1 w-max">
-                                <Smartphone className="w-3 h-3" />
-                                <span>{p.bundleDetails?.provider || 'Mobile Data'} ({p.bundleDetails?.bundleMb || 100}MB)</span>
+                                <Zap className="w-3 h-3 text-[#F2AF29]" />
+                                <span>{p.momoDetails?.provider || p.bundleDetails?.provider || 'MTN MoMo'} ({p.momoDetails?.phone || p.bundleDetails?.phoneOrPin || 'MoMo Pay'})</span>
                               </span>
-                            ) : method === 'free_mode_sponsored' ? (
+                            ) : isFree ? (
                               <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-[9px] font-bold uppercase flex items-center gap-1 w-max">
                                 <Gift className="w-3 h-3" />
                                 <span>Free Mode</span>
@@ -341,7 +345,7 @@ export const RevenueReportModal: React.FC<RevenueReportModalProps> = ({
         <div className="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
           <span className="flex items-center gap-1 text-[10px] uppercase tracking-wider">
             <ShieldCheck className="w-3.5 h-3.5 text-[#F2AF29]" />
-            <span>Audited Stripe, Mobile Data & Free Mode Revenue Ledger</span>
+            <span>Audited Stripe, MTN MoMo & Free Mode Revenue Ledger</span>
           </span>
           <button
             onClick={fetchReport}

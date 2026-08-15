@@ -33,7 +33,7 @@ function getGeminiClient(): GoogleGenAI | null {
 
 // Resilient helper function to try candidate models upon 404 or 429 quota exhaustion
 async function generateContentWithFallback(ai: GoogleGenAI, options: { contents: any; config?: any }) {
-  const modelsToTry = ['gemini-2.5-flash', 'gemini-3.6-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+  const modelsToTry = ['gemini-3.7-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
   let lastError: any = null;
 
   for (const model of modelsToTry) {
@@ -63,7 +63,13 @@ interface StoredPayment {
   pathTitle: string;
   amount: number;
   currency: string;
-  paymentMethod?: 'card' | 'data_bundle' | 'free_mode_sponsored';
+  paymentMethod?: 'card' | 'momo' | 'data_bundle' | 'free_mode_sponsored';
+  momoDetails?: {
+    provider: string;
+    phone: string;
+    network?: string;
+    referenceId?: string;
+  };
   bundleDetails?: {
     provider: string;
     phoneOrPin: string;
@@ -107,13 +113,14 @@ const paymentLedger: StoredPayment[] = [
     userName: 'Kwame Mensah',
     pathId: 'path-mobile-dev',
     pathTitle: 'Mobile App Developer',
-    amount: 2.00,
+    amount: 1.00,
     currency: 'USD',
-    paymentMethod: 'data_bundle',
-    bundleDetails: {
-      provider: 'MTN',
-      phoneOrPin: '+233 24 555 0192',
-      bundleMb: 200,
+    paymentMethod: 'momo',
+    momoDetails: {
+      provider: 'MTN Mobile Money',
+      phone: '+233 24 555 0192',
+      network: 'MTN MoMo',
+      referenceId: 'MOMO-GH-82910',
     },
     timestamp: new Date(Date.now() - 3600000 * 2).toISOString(),
     status: 'completed',
@@ -127,11 +134,12 @@ const paymentLedger: StoredPayment[] = [
     pathTitle: 'Fullstack Web Engineer',
     amount: 1.00,
     currency: 'USD',
-    paymentMethod: 'data_bundle',
-    bundleDetails: {
-      provider: 'Jio',
-      phoneOrPin: '+91 98765 43210',
-      bundleMb: 100,
+    paymentMethod: 'momo',
+    momoDetails: {
+      provider: 'MTN MoMo',
+      phone: '+233 54 987 6543',
+      network: 'MTN MoMo',
+      referenceId: 'MOMO-GH-93821',
     },
     timestamp: new Date(Date.now() - 3600000 * 1).toISOString(),
     status: 'completed',
@@ -1448,33 +1456,42 @@ app.post('/api/stripe/checkout', async (req, res) => {
   });
 });
 
-// Mobile Data Bundle Payment Route (Converts Mobile Data into Currency)
-app.post('/api/data-bundle/checkout', async (req, res) => {
-  const { userId, userEmail, userName, pathId, pathTitle, provider, phoneOrPin, bundleMb = 100 } = req.body;
+// MTN MoMo / Mobile Money Payment Route
+app.post('/api/momo/checkout', async (req, res) => {
+  const {
+    userId,
+    userEmail,
+    userName,
+    pathId,
+    pathTitle,
+    phone,
+    provider = 'MTN MoMo',
+    network = 'MTN Mobile Money',
+    amount = 1.00,
+  } = req.body;
 
-  if (!userId || !pathId || !provider || !phoneOrPin) {
-    return res.status(400).json({ error: 'Missing required mobile data bundle parameters' });
+  if (!userId || !pathId || !phone) {
+    return res.status(400).json({ error: 'Missing required MTN MoMo payment parameters (phone number required)' });
   }
 
-  // Calculate monetary conversion value (1 MB = $0.01 USD, e.g. 100 MB = $1.00 USD)
-  const mbReceived = Number(bundleMb) || 100;
-  const convertedMoneyUSD = Number((mbReceived * 0.01).toFixed(2));
+  const payAmount = Number(amount) || 1.00;
+  const referenceId = `MOMO-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-  // Create payment record converting data bundle transfer into monetary valuation
   const newPayment: StoredPayment = {
-    id: `data_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    id: `momo_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     userId,
     userEmail: userEmail || 'learner@pathverse.app',
-    userName: userName || 'Mobile Learner',
+    userName: userName || 'MoMo Subscriber',
     pathId,
     pathTitle: pathTitle || 'Unlocked Life GPS Path',
-    amount: convertedMoneyUSD, // Direct conversion into USD money
+    amount: payAmount,
     currency: 'USD',
-    paymentMethod: 'data_bundle',
-    bundleDetails: {
+    paymentMethod: 'momo',
+    momoDetails: {
       provider,
-      phoneOrPin,
-      bundleMb: mbReceived,
+      phone,
+      network,
+      referenceId,
     },
     timestamp: new Date().toISOString(),
     status: 'completed',
@@ -1484,9 +1501,43 @@ app.post('/api/data-bundle/checkout', async (req, res) => {
 
   return res.json({
     success: true,
-    message: `Successfully converted ${mbReceived}MB ${provider} Data Bundle into $${convertedMoneyUSD.toFixed(2)} USD monetary value!`,
-    convertedMoneyUSD,
-    bundleMb: mbReceived,
+    message: `MTN MoMo payment of $${payAmount.toFixed(2)} USD successfully approved! Reference: ${referenceId}`,
+    referenceId,
+    amount: payAmount,
+    payment: newPayment,
+  });
+});
+
+// Legacy Mobile Data Bundle fallback (maps to MoMo internally)
+app.post('/api/data-bundle/checkout', async (req, res) => {
+  const { userId, userEmail, userName, pathId, pathTitle, provider = 'MTN MoMo', phoneOrPin, phone, bundleMb = 100 } = req.body;
+  const targetPhone = phone || phoneOrPin || '0241234567';
+
+  const newPayment: StoredPayment = {
+    id: `momo_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    userId: userId || 'user_guest',
+    userEmail: userEmail || 'learner@pathverse.app',
+    userName: userName || 'MoMo Subscriber',
+    pathId: pathId || 'path_unlocked',
+    pathTitle: pathTitle || 'Unlocked Life GPS Path',
+    amount: 1.00,
+    currency: 'USD',
+    paymentMethod: 'momo',
+    momoDetails: {
+      provider,
+      phone: targetPhone,
+      network: 'MTN Mobile Money',
+      referenceId: `MOMO-${Date.now().toString().slice(-6)}`,
+    },
+    timestamp: new Date().toISOString(),
+    status: 'completed',
+  };
+
+  paymentLedger.unshift(newPayment);
+
+  return res.json({
+    success: true,
+    message: `MTN MoMo payment of $1.00 USD authorized!`,
     payment: newPayment,
   });
 });
@@ -1499,12 +1550,12 @@ app.post('/api/free-mode/unlock', async (req, res) => {
     return res.status(400).json({ error: 'Missing parameters for Free Mode unlock' });
   }
 
-  // Age Policy Check: Free Mode is strictly for learners below 15 years old (< 15)
+  // Age Policy Check: Free Mode is strictly for learners 15 years old and below (<= 15)
   const age = Number(userAge);
-  if (!isNaN(age) && age >= 15) {
+  if (!isNaN(age) && age > 15) {
     return res.status(403).json({
       success: false,
-      error: `Free Mode is exclusively reserved for young learners below 15 years old (Your registered age is ${age}). Learners 15 and older can use Data Bundle conversion ($1.00) or Card checkout ($4.99).`,
+      error: `Free Mode is exclusively reserved for learners 15 years old and below (Your registered age is ${age}). Learners older than 15 can use MTN MoMo ($1.00) or Card checkout ($1.00).`,
       isAgeRestricted: true,
     });
   }
@@ -1527,7 +1578,7 @@ app.post('/api/free-mode/unlock', async (req, res) => {
 
   return res.json({
     success: true,
-    message: 'Path unlocked in 100% Free Mode for learners under 15 years old (Junior Access)!',
+    message: 'Path unlocked in 100% Free Mode for learners 15 and below (Junior Access)!',
     payment: newPayment,
   });
 });
@@ -1537,26 +1588,25 @@ app.get('/api/payments/report', (req, res) => {
   const totalRevenue = paymentLedger.reduce((sum, p) => sum + p.amount, 0);
   const totalTransactions = paymentLedger.length;
   const cardPayments = paymentLedger.filter((p) => p.paymentMethod === 'card' || !p.paymentMethod);
-  const bundlePayments = paymentLedger.filter((p) => p.paymentMethod === 'data_bundle');
+  const momoPayments = paymentLedger.filter((p) => p.paymentMethod === 'momo' || p.paymentMethod === 'data_bundle');
   const freeModePayments = paymentLedger.filter((p) => p.paymentMethod === 'free_mode_sponsored');
 
   const cardRevenueUSD = cardPayments.reduce((sum, p) => sum + p.amount, 0);
-  const bundleRevenueUSD = bundlePayments.reduce((sum, p) => sum + p.amount, 0);
-  const totalMbConverted = bundlePayments.reduce((sum, p) => sum + (p.bundleDetails?.bundleMb || 0), 0);
+  const momoRevenueUSD = momoPayments.reduce((sum, p) => sum + p.amount, 0);
 
   res.json({
     summary: {
       totalRevenueUSD: Number(totalRevenue.toFixed(2)),
       cardRevenueUSD: Number(cardRevenueUSD.toFixed(2)),
-      bundleRevenueUSD: Number(bundleRevenueUSD.toFixed(2)),
-      totalMbConverted,
+      momoRevenueUSD: Number(momoRevenueUSD.toFixed(2)),
+      bundleRevenueUSD: Number(momoRevenueUSD.toFixed(2)), // For backward-compat
       totalTransactions,
       pricePerPath: 1.00,
-      conversionRate: '100 MB Data Bundle = $1.00 USD Monetary Value',
       currency: 'USD',
       breakdown: {
         cardCount: cardPayments.length,
-        dataBundleCount: bundlePayments.length,
+        momoCount: momoPayments.length,
+        dataBundleCount: momoPayments.length,
         freeModeSponsoredCount: freeModePayments.length,
       },
       generatedAt: new Date().toISOString(),

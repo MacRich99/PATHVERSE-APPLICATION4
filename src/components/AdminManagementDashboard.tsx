@@ -172,7 +172,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
       status: 'completed',
     },
     {
-      id: 'pay_bundle_202',
+      id: 'pay_momo_202',
       userId: 'usr_102',
       userName: 'Kofi Mensah',
       userEmail: 'kofi.mensah@example.com',
@@ -180,8 +180,8 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
       pathTitle: 'Full-Stack Software Engineer',
       amount: 1.00,
       currency: 'USD',
-      paymentMethod: 'data_bundle',
-      bundleDetails: { provider: 'MTN Mobile', phoneOrPin: '0241234567', bundleMb: 100 },
+      paymentMethod: 'momo',
+      momoDetails: { provider: 'MTN MoMo (Ghana)', phone: '0241234567', network: 'MTN Mobile Money', referenceId: 'MOMO-GH-98214' },
       timestamp: new Date(Date.now() - 86400000).toISOString(),
       status: 'completed',
     },
@@ -222,7 +222,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
   // Calculate Overall Analytics
   const totalRevenue = payments.reduce((sum, p) => (p.status === 'completed' ? sum + p.amount : sum), 0);
   const cardRevenue = payments.reduce((sum, p) => (p.paymentMethod === 'card' && p.status === 'completed' ? sum + p.amount : sum), 0);
-  const bundleRevenue = payments.reduce((sum, p) => (p.paymentMethod === 'data_bundle' && p.status === 'completed' ? sum + p.amount : sum), 0);
+  const momoRevenue = payments.reduce((sum, p) => ((p.paymentMethod === 'momo' || p.paymentMethod === 'data_bundle') && p.status === 'completed' ? sum + p.amount : sum), 0);
   const freeModeCount = payments.filter((p) => p.paymentMethod === 'free_mode_sponsored').length;
   const avgQuizScore = Math.round(students.reduce((sum, s) => sum + s.averageQuizScore, 0) / students.length);
 
@@ -268,12 +268,11 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
 
   // Export CSV Roster
   const handleExportStudentsCSV = () => {
-    const headers = ['Student ID', 'Name', 'Email', 'Unique Key', 'Country', 'Stage Level', 'Active Path', 'Avg Quiz Score (%)', 'Scholarship', 'Status'];
+    const headers = ['Student ID', 'Name', 'Email', 'Country', 'Stage Level', 'Active Path', 'Avg Quiz Score (%)', 'Scholarship', 'Status'];
     const rows = students.map((s) => [
       s.id,
       `"${s.name}"`,
       s.email,
-      s.uniqueKey,
       s.country,
       s.stageLevel,
       `"${s.activePathTitle}"`,
@@ -373,7 +372,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
                   Total Active Students
                 </span>
                 <span className="text-3xl font-black text-white">{students.length}</span>
-                <span className="text-[9px] text-emerald-400 block font-bold">100% Unique Keys Issued</span>
+                <span className="text-[9px] text-emerald-400 block font-bold">100% Active Profiles</span>
               </div>
 
               <div className="p-4 rounded-2xl bg-[#0B0D17] border border-emerald-500/30 space-y-1">
@@ -521,7 +520,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
               <table className="w-full text-left text-xs text-slate-300">
                 <thead className="bg-[#1C1F37] border-b border-white/10 text-slate-400 uppercase text-[9px] font-bold tracking-widest">
                   <tr>
-                    <th className="p-3">Student & Unique Key</th>
+                    <th className="p-3">Student Name & Email</th>
                     <th className="p-3">Country</th>
                     <th className="p-3">Active Life GPS Path</th>
                     <th className="p-3">Avg Quiz Score</th>
@@ -541,10 +540,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-slate-400 font-mono">{s.email}</div>
-                        <div className="text-[9px] text-[#F2AF29] font-mono font-bold mt-0.5">
-                          Key: {s.uniqueKey}
-                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">{s.email}</div>
                       </td>
 
                       <td className="p-3 font-medium text-slate-300">{s.country}</td>
@@ -623,7 +619,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
                     <Sparkles className="w-5 h-5 text-emerald-400" />
                     <div>
                       <h4 className="text-base font-bold text-white">{selectedStudent.name} Performance Deep Dive</h4>
-                      <p className="text-xs text-slate-400 font-mono">Unique Key: {selectedStudent.uniqueKey} • {selectedStudent.email}</p>
+                      <p className="text-xs text-slate-400 font-mono">{selectedStudent.email} • {selectedStudent.country}</p>
                     </div>
                   </div>
                   <button
@@ -717,10 +713,10 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
 
               <div className="p-4 rounded-2xl bg-[#0B0D17] border border-[#F2AF29]/30 space-y-1">
                 <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest block">
-                  Mobile Data ($1.00/100MB)
+                  MTN MoMo ($1.00)
                 </span>
-                <span className="text-2xl font-black text-[#F2AF29]">${bundleRevenue.toFixed(2)}</span>
-                <span className="text-[9px] text-[#F2AF29] block font-bold">100 MB Converted</span>
+                <span className="text-2xl font-black text-[#F2AF29]">${momoRevenue.toFixed(2)}</span>
+                <span className="text-[9px] text-[#F2AF29] block font-bold">Mobile Money Liquidity</span>
               </div>
 
               <div className="p-4 rounded-2xl bg-[#0B0D17] border border-white/5 space-y-1">
@@ -728,7 +724,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
                   Free Mode Access
                 </span>
                 <span className="text-2xl font-black text-emerald-300">{freeModeCount}</span>
-                <span className="text-[9px] text-slate-400 block">Youth Under 15 yrs</span>
+                <span className="text-[9px] text-slate-400 block">Youth 15 & Under</span>
               </div>
             </div>
 
@@ -739,7 +735,7 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
                   Live Financial Transaction Audit Ledger
                 </h4>
                 <span className="text-xs text-emerald-400 font-mono font-bold">
-                  Card Price Fixed at $1.00 USD
+                  Card & MoMo Price Fixed at $1.00 USD
                 </span>
               </div>
 
@@ -764,10 +760,10 @@ export const AdminManagementDashboard: React.FC<AdminManagementDashboardProps> =
                         </td>
                         <td className="p-3 font-sans text-slate-300">{p.pathTitle}</td>
                         <td className="p-3 font-sans">
-                          {p.paymentMethod === 'data_bundle' ? (
+                          {p.paymentMethod === 'momo' || p.paymentMethod === 'data_bundle' ? (
                             <span className="px-2 py-0.5 rounded bg-[#F2AF29]/20 text-[#F2AF29] text-[9px] font-bold uppercase flex items-center gap-1 w-max">
                               <Smartphone className="w-3 h-3" />
-                              <span>Data Bundle ($1.00)</span>
+                              <span>MTN MoMo ($1.00)</span>
                             </span>
                           ) : p.paymentMethod === 'free_mode_sponsored' ? (
                             <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[9px] font-bold uppercase flex items-center gap-1 w-max">

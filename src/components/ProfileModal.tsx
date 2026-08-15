@@ -138,12 +138,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </span>
               )}
             </p>
-
-            {/* Display Unique Security Key */}
-            <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#0B0D17] border border-[#F2AF29]/40 text-[#F2AF29] text-[10px] font-mono font-bold shadow-inner">
-              <Sparkles className="w-3 h-3 shrink-0" />
-              <span>Unique Key: {user.uniqueKey || 'PV-KEY-8942-A7X9'}</span>
-            </div>
           </div>
         </div>
 

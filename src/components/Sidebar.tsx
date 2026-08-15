@@ -11,14 +11,13 @@ import {
   LogOut,
   Award,
   ShieldCheck,
-  BookUser,
 } from 'lucide-react';
 import { UserProfile } from '../types';
 
 interface SidebarProps {
   user: UserProfile;
-  activeTab: 'home' | 'discovery' | 'lifeGps' | 'community' | 'contacts';
-  setActiveTab: (tab: 'home' | 'discovery' | 'lifeGps' | 'community' | 'contacts') => void;
+  activeTab: 'home' | 'discovery' | 'lifeGps' | 'community';
+  setActiveTab: (tab: 'home' | 'discovery' | 'lifeGps' | 'community') => void;
   onOpenRevenueReport: () => void;
   onOpenProfile: () => void;
   onOpenMentor: () => void;
@@ -60,12 +59,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Community',
       icon: Users,
       description: 'Global Learner Network',
-    },
-    {
-      id: 'contacts' as const,
-      label: 'Google Contacts',
-      icon: BookUser,
-      description: 'Mentors & Network',
     },
   ];
 

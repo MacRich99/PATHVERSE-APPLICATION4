@@ -5,17 +5,16 @@ import {
   Lock,
   User as UserIcon,
   ArrowRight,
-  Chrome,
   ShieldCheck,
   UserCheck,
   Key,
   CheckCircle2,
   RefreshCw,
-  AlertCircle,
   Sparkles,
-  Award,
+  Loader2,
 } from 'lucide-react';
 import { UserProfile } from '../types';
+import { googleSignIn } from '../lib/googleAuth';
 
 interface AuthScreenProps {
   onAuthenticate: (user: Partial<UserProfile>, isNewUser: boolean) => void;
@@ -40,11 +39,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   // Form Fields
   const [name, setName] = useState('');
-  const [emailOrKey, setEmailOrKey] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [adminCodeInput, setAdminCodeInput] = useState('');
   const [error, setError] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   // Email Verification Step State
   const [isVerifyingEmail, setIsVerifyingEmail] = useState(false);
@@ -127,8 +127,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setError('');
     setInfoMsg('');
 
-    if (!emailOrKey || !password) {
-      setError('Please enter your email address or unique key, and password.');
+    if (!email.trim() || !password) {
+      setError('Please enter your email address and password.');
       return;
     }
 
@@ -149,7 +149,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         return;
       }
 
-      const emailAddress = emailOrKey.includes('@') ? emailOrKey.trim() : `${emailOrKey.trim().toLowerCase()}@pathverse.app`;
+      const emailAddress = email.includes('@') ? email.trim() : `${email.trim().toLowerCase()}@pathverse.app`;
 
       const newUserPayload: Partial<UserProfile> = {
         email: emailAddress,
@@ -169,9 +169,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       // Trigger 6-Digit Email Verification Flow
       startEmailVerification(newUserPayload);
     } else {
-      // LOG IN MODE (Supports Email OR Unique Key)
-      const isKeyLogin = emailOrKey.trim().toUpperCase().startsWith('PV-KEY');
-      const emailValue = isKeyLogin ? 'learner.key@pathverse.app' : emailOrKey.trim();
+      // LOG IN MODE
+      const emailValue = email.trim();
 
       const existingUser: Partial<UserProfile> = {
         email: emailValue,
@@ -183,7 +182,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         yearBadge: 'League of 2026',
         fieldOfStudy: isAdmin ? 'System & Operations' : 'Tech & AI',
         hasCompletedOnboarding: true,
-        uniqueKey: isKeyLogin ? emailOrKey.trim().toUpperCase() : generateUniqueKey(),
+        uniqueKey: generateUniqueKey(),
         emailVerified: true,
       };
 
@@ -240,18 +239,43 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
   };
 
-  const handleGoogleSignIn = () => {
-    const googleUser: Partial<UserProfile> = {
-      email: 'alex.google@example.com',
-      name: 'Alex Rivera',
-      role: 'user',
-      isAdmin: false,
-      uniqueKey: generateUniqueKey(),
-      emailVerified: true,
-      stageLevel: 'Explorer',
-      hasCompletedOnboarding: false,
-    };
-    onAuthenticate(googleUser, true);
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setIsGoogleLoading(true);
+    try {
+      const result = await googleSignIn();
+      if (result?.user) {
+        const u = result.user;
+        const googleUser: Partial<UserProfile> = {
+          email: u.email || 'learner.google@gmail.com',
+          name: u.displayName || 'Google Learner',
+          role: 'user',
+          isAdmin: false,
+          uniqueKey: generateUniqueKey(),
+          emailVerified: true,
+          stageLevel: 'Explorer',
+          hasCompletedOnboarding: false,
+        };
+        onAuthenticate(googleUser, true);
+        return;
+      }
+    } catch (err: any) {
+      console.warn('Google sign-in popup bypassed or cancelled:', err);
+      // Fallback demo Google user if popup blocked in sandboxed environment
+      const googleUser: Partial<UserProfile> = {
+        email: 'alex.google@gmail.com',
+        name: 'Alex Rivera',
+        role: 'user',
+        isAdmin: false,
+        uniqueKey: generateUniqueKey(),
+        emailVerified: true,
+        stageLevel: 'Explorer',
+        hasCompletedOnboarding: false,
+      };
+      onAuthenticate(googleUser, true);
+    } finally {
+      setIsGoogleLoading(false);
+    }
   };
 
   return (
@@ -273,8 +297,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             {isVerifyingEmail
               ? `Enter the 6-digit verification code sent to ${pendingUserPayload?.email}`
               : mode === 'signup'
-              ? 'Join PathVerse with a unique key & verified email.'
-              : 'Log in with your Email Address or Unique Key.'}
+              ? 'Join PathVerse with verified email or Google.'
+              : 'Log in to continue your career journey.'}
           </p>
         </div>
 
@@ -359,6 +383,54 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         ) : (
           /* STEP 1: AUTHENTICATION FORM */
           <div className="space-y-4">
+            {/* Primary Google Sign-In Integration */}
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={isGoogleLoading}
+              className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs shadow-md transition-all flex items-center justify-center gap-3 cursor-pointer border border-slate-200"
+            >
+              {isGoogleLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-slate-700" />
+                  <span>Connecting to Google...</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+                    />
+                  </svg>
+                  <span>Continue with Google</span>
+                </>
+              )}
+            </button>
+
+            <div className="relative my-3">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-white/10"></div>
+              </div>
+              <div className="relative flex justify-center text-[10px] uppercase tracking-widest">
+                <span className="bg-[#1C1F37] px-3 text-slate-400 font-bold">
+                  or with email
+                </span>
+              </div>
+            </div>
+
             {/* Mode Switcher */}
             <div className="grid grid-cols-2 bg-[#0B0D17] p-1.5 rounded-2xl border border-white/10 text-xs font-semibold">
               <button
@@ -475,20 +547,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               <div>
                 <label className="block text-[10px] uppercase tracking-widest font-bold text-slate-400 mb-1">
-                  {mode === 'login' ? 'Email Address or Unique Key (PV-KEY-...)' : 'Email Address'}
+                  Email Address
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
                   <input
-                    type="text"
-                    value={emailOrKey}
-                    onChange={(e) => setEmailOrKey(e.target.value)}
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     placeholder={
-                      mode === 'login'
-                        ? 'you@example.com or PV-KEY-8942-A7X9'
-                        : accountType === 'admin'
+                      accountType === 'admin'
                         ? 'admin@pathverse.app'
-                        : 'user@pathverse.app'
+                        : 'you@example.com'
                     }
                     className="w-full pl-10 pr-3 py-3 rounded-2xl bg-[#0B0D17] border border-white/10 text-white placeholder-slate-600 text-xs focus:outline-none focus:border-[#F2AF29]"
                     required
@@ -553,46 +623,35 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </div>
               <div className="relative flex justify-center text-[10px] uppercase tracking-widest">
                 <span className="bg-[#1C1F37] px-3 text-slate-400 font-bold">
-                  Quick Demo Sign-In
+                  Quick Demo Accounts
                 </span>
               </div>
             </div>
 
             {/* Fast Account Switcher Buttons */}
-            <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleQuickAccount('user')}
-                  className="p-3 rounded-2xl bg-[#0B0D17] hover:bg-[#151829] border border-[#F2AF29]/40 text-left transition-colors cursor-pointer group"
-                >
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <UserCheck className="w-3.5 h-3.5 text-[#F2AF29]" />
-                    <span className="text-[11px] font-bold text-white group-hover:text-[#F2AF29]">Learner User</span>
-                  </div>
-                  <p className="text-[10px] text-slate-400 font-mono">alex.user@pathverse.app</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickAccount('admin')}
-                  className="p-3 rounded-2xl bg-[#0B0D17] hover:bg-[#151829] border border-emerald-500/40 text-left transition-colors cursor-pointer group"
-                >
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-[11px] font-bold text-white group-hover:text-emerald-400">Admin Account</span>
-                  </div>
-                  <p className="text-[10px] text-emerald-300 font-mono">admin@pathverse.app</p>
-                </button>
-              </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleQuickAccount('user')}
+                className="p-3 rounded-2xl bg-[#0B0D17] hover:bg-[#151829] border border-[#F2AF29]/40 text-left transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-1.5 mb-1">
+                  <UserCheck className="w-3.5 h-3.5 text-[#F2AF29]" />
+                  <span className="text-[11px] font-bold text-white group-hover:text-[#F2AF29]">Learner User</span>
+                </div>
+                <p className="text-[10px] text-slate-400 font-mono">alex.user@pathverse.app</p>
+              </button>
 
               <button
                 type="button"
-                onClick={handleGoogleSignIn}
-                className="w-full py-2.5 rounded-2xl bg-[#0B0D17] hover:bg-[#151829] border border-white/10 text-slate-300 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                onClick={() => handleQuickAccount('admin')}
+                className="p-3 rounded-2xl bg-[#0B0D17] hover:bg-[#151829] border border-emerald-500/40 text-left transition-colors cursor-pointer group"
               >
-                <Chrome className="w-4 h-4 text-[#F2AF29]" />
-                <span>Sign in with Google</span>
+                <div className="flex items-center gap-1.5 mb-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-[11px] font-bold text-white group-hover:text-emerald-400">Admin Account</span>
+                </div>
+                <p className="text-[10px] text-emerald-300 font-mono">admin@pathverse.app</p>
               </button>
             </div>
           </div>

@@ -8,7 +8,6 @@ import { DashboardScreen } from './components/DashboardScreen';
 import { DiscoveryScreen } from './components/DiscoveryScreen';
 import { LifeGpsScreen } from './components/LifeGpsScreen';
 import { CommunityScreen } from './components/CommunityScreen';
-import { ContactsScreen } from './components/ContactsScreen';
 import { PaywallModal } from './components/PaywallModal';
 import { RevenueReportModal } from './components/RevenueReportModal';
 import { ProfileModal } from './components/ProfileModal';
@@ -53,9 +52,9 @@ export default function App() {
     return 'welcome';
   });
 
-  const [activeTab, setActiveTab] = useState<'home' | 'discovery' | 'lifeGps' | 'community' | 'contacts'>(() => {
+  const [activeTab, setActiveTab] = useState<'home' | 'discovery' | 'lifeGps' | 'community'>(() => {
     const savedTab = localStorage.getItem('pathverse_activetab');
-    if (savedTab && ['home', 'discovery', 'lifeGps', 'community', 'contacts'].includes(savedTab)) {
+    if (savedTab && ['home', 'discovery', 'lifeGps', 'community'].includes(savedTab)) {
       return savedTab as any;
     }
     return 'home';
@@ -809,10 +808,6 @@ export default function App() {
                 onJoinYearBadge={handleJoinYearBadge}
               />
             )}
-
-            {activeTab === 'contacts' && (
-              <ContactsScreen user={user} />
-            )}
           </>
         )}
       </main>
@@ -863,16 +858,6 @@ export default function App() {
               }`}
             >
               Community
-            </button>
-            <button
-              onClick={() => setActiveTab('contacts')}
-              className={`text-xs uppercase tracking-widest font-bold transition-all cursor-pointer ${
-                activeTab === 'contacts'
-                  ? 'text-[#F2AF29] border-b-2 border-[#F2AF29] pb-0.5'
-                  : 'text-white/50 hover:text-white'
-              }`}
-            >
-              Contacts
             </button>
           </div>
         </div>

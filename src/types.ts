@@ -177,9 +177,15 @@ export interface PaymentRecord {
   userName: string;
   pathId: string;
   pathTitle: string;
-  amount: number; // e.g. 4.99 or 0 for free mode
+  amount: number; // e.g. 1.00 or 0 for free mode
   currency: string;
-  paymentMethod?: 'card' | 'data_bundle' | 'free_mode_sponsored';
+  paymentMethod?: 'card' | 'momo' | 'data_bundle' | 'free_mode_sponsored';
+  momoDetails?: {
+    provider: string;
+    phone: string;
+    network?: string;
+    referenceId?: string;
+  };
   bundleDetails?: {
     provider: string;
     phoneOrPin: string;

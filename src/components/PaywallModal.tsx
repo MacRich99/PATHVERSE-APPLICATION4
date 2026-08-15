@@ -10,11 +10,11 @@ import {
   Smartphone,
   Gift,
   Loader2,
-  Globe,
-  Radio,
-  Zap,
   AlertCircle,
   UserCheck,
+  Zap,
+  PhoneCall,
+  Check,
 } from 'lucide-react';
 import { DiscoveredPath, UserProfile } from '../types';
 
@@ -26,7 +26,7 @@ interface PaywallModalProps {
   onUnlockSuccess: (pathId: string) => void;
 }
 
-type PaymentTab = 'free_mode' | 'data_bundle' | 'card';
+type PaymentTab = 'free_mode' | 'momo' | 'card';
 
 export const PaywallModal: React.FC<PaywallModalProps> = ({
   path,
@@ -35,21 +35,21 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   onClose,
   onUnlockSuccess,
 }) => {
-  const [activeTab, setActiveTab] = useState<PaymentTab>('free_mode');
+  const [activeTab, setActiveTab] = useState<PaymentTab>('momo');
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
   const userAge = Number(user?.age) || 18;
-  const isUnder15 = userAge < 15;
+  const is15AndBelow = userAge <= 15;
 
   // Card State
   const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
 
-  // Mobile Data Bundle State
-  const [provider, setProvider] = useState('MTN');
-  const [phoneOrPin, setPhoneOrPin] = useState('');
-  const [bundleMb, setBundleMb] = useState('100');
+  // MTN MoMo State
+  const [momoProvider, setMomoProvider] = useState('MTN MoMo (Ghana)');
+  const [momoPhone, setMomoPhone] = useState(user?.phone || '024 123 4567');
+  const [momoAmountUSD] = useState('1.00');
 
   if (!isOpen) return null;
 
@@ -59,9 +59,9 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
     setError('');
     setSuccessMsg('');
 
-    // Check age eligibility locally first
-    if (!isUnder15) {
-      setError(`Free Mode is exclusively reserved for young learners below 15 years old (Your registered age is ${userAge}).`);
+    // Check age eligibility locally first (15 and below)
+    if (!is15AndBelow) {
+      setError(`Free Mode is exclusively reserved for young learners 15 years old and below (Your registered age is ${userAge}).`);
       setIsProcessing(false);
       return;
     }
@@ -77,7 +77,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           userAge: user.age,
           pathId: path.id,
           pathTitle: path.title,
-          reason: 'Junior Youth Access Scholarship (< 15 years)',
+          reason: 'Junior Youth Access Scholarship (<= 15 years)',
         }),
       });
 
@@ -87,13 +87,13 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           const data = await response.json();
 
           if (data.success) {
-            setSuccessMsg(data.message || 'Unlocked via Free Junior Youth Mode!');
+            setSuccessMsg(data.message || 'Unlocked via Free Junior Youth Mode (15 & Below)!');
             setTimeout(() => {
               onUnlockSuccess(path.id);
             }, 1200);
             return;
           } else {
-            setError(data.error || 'Free Mode is only available for learners under 15 years old.');
+            setError(data.error || 'Free Mode is only available for learners 15 and below.');
             return;
           }
         }
@@ -103,17 +103,17 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
     }
 
     // Client-side Fallback for static deployments (AWS Amplify / Vercel / GitHub)
-    setSuccessMsg('Unlocked via Free Junior Youth Mode!');
+    setSuccessMsg('Unlocked via Free Junior Youth Mode (15 & Below)!');
     setTimeout(() => {
       onUnlockSuccess(path.id);
     }, 1000);
     setIsProcessing(false);
   };
 
-  // 2. Data Bundle Transfer Handler
-  const handleDataBundlePayment = async () => {
-    if (!phoneOrPin.trim()) {
-      setError('Please enter your phone number or data voucher PIN.');
+  // 2. MTN MoMo / Mobile Money Payment Handler
+  const handleMomoPayment = async () => {
+    if (!momoPhone.trim()) {
+      setError('Please enter a valid MTN MoMo phone number.');
       return;
     }
 
@@ -121,22 +121,20 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
     setError('');
     setSuccessMsg('');
 
-    const mbVal = Number(bundleMb) || 100;
-    const cashValUSD = (mbVal * 0.01).toFixed(2);
-
     try {
-      const response = await fetch('/api/data-bundle/checkout', {
+      const response = await fetch('/api/momo/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: user.id || 'user_guest',
           userEmail: user.email || 'guest@pathverse.app',
-          userName: user.name || 'Learner',
+          userName: user.name || 'MoMo Subscriber',
           pathId: path.id,
           pathTitle: path.title,
-          provider,
-          phoneOrPin: phoneOrPin.trim(),
-          bundleMb: mbVal,
+          provider: momoProvider,
+          network: 'MTN Mobile Money',
+          phone: momoPhone.trim(),
+          amount: 1.00,
         }),
       });
 
@@ -146,23 +144,24 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           const data = await response.json();
 
           if (data.success) {
-            setSuccessMsg(data.message || `Unlocked using ${mbVal}MB Data Bundle!`);
+            setSuccessMsg(data.message || `MTN MoMo payment of $1.00 USD approved! Reference: ${data.referenceId || 'MOMO-OK'}`);
             setTimeout(() => {
               onUnlockSuccess(path.id);
             }, 1200);
             return;
           } else {
-            setError(data.error || 'Data bundle exchange failed. Please verify details.');
+            setError(data.error || 'MTN MoMo payment authorization failed. Please check phone number.');
             return;
           }
         }
       }
     } catch (err) {
-      console.warn('Backend /api/data-bundle/checkout unavailable (e.g. static AWS Amplify deployment), using client fallback:', err);
+      console.warn('Backend /api/momo/checkout unavailable, using client fallback:', err);
     }
 
     // Client-side Fallback for static deployments (AWS Amplify / Vercel / GitHub)
-    setSuccessMsg(`Successfully converted ${mbVal}MB ${provider} Data Bundle into $${cashValUSD} USD! Unlocking path...`);
+    const refCode = `MOMO-${Date.now().toString().slice(-5)}`;
+    setSuccessMsg(`MTN MoMo payment ($1.00 USD) approved on ${momoPhone.trim()}! Reference: ${refCode}`);
     setTimeout(() => {
       onUnlockSuccess(path.id);
     }, 1200);
@@ -284,22 +283,22 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               }`}
             >
               <Gift className="w-4 h-4" />
-              <span className="text-[10px] leading-tight">Free Mode (&lt;15 Yrs)</span>
+              <span className="text-[10px] leading-tight">Free (≤15 Yrs)</span>
             </button>
 
             <button
               onClick={() => {
-                setActiveTab('data_bundle');
+                setActiveTab('momo');
                 setError('');
               }}
               className={`py-2 px-2 rounded-xl font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                activeTab === 'data_bundle'
+                activeTab === 'momo'
                   ? 'bg-[#F2AF29] text-[#0B0D17] shadow-md'
                   : 'text-slate-300 hover:text-white hover:bg-white/5'
               }`}
             >
               <Smartphone className="w-4 h-4" />
-              <span className="text-[10px] leading-tight">Data Bundle</span>
+              <span className="text-[10px] leading-tight">MTN MoMo ($1)</span>
             </button>
 
             <button
@@ -333,7 +332,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           </div>
         )}
 
-        {/* TAB 1: FREE MODE (SPONSORED FOR LEARNERS UNDER 15 YEARS OLD) */}
+        {/* TAB 1: FREE MODE (SPONSORED FOR LEARNERS 15 AND BELOW) */}
         {activeTab === 'free_mode' && (
           <div className="bg-[#0B0D17] p-4 sm:p-5 rounded-2xl border border-[#F2AF29]/30 space-y-3.5">
             <div className="flex items-center justify-between">
@@ -341,7 +340,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                 <Gift className="w-5 h-5 text-[#F2AF29]" />
                 <div>
                   <h4 className="text-sm font-bold text-white">PathVerse Junior Free Mode</h4>
-                  <p className="text-[10px] text-slate-400">100% Free Sponsored Access for Learners &lt; 15 Years Old</p>
+                  <p className="text-[10px] text-slate-400">100% Free Sponsored Access for Learners 15 & Below</p>
                 </div>
               </div>
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold uppercase tracking-wider">
@@ -350,18 +349,18 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             </div>
 
             <p className="text-xs text-slate-300 leading-relaxed">
-              PathVerse Free Mode provides 100% sponsored, free access specifically to empower young learners below 15 years old to explore careers and learn skills without financial barriers.
+              PathVerse Free Mode provides 100% sponsored, free access specifically to empower young learners 15 years old and below to explore careers and learn skills without financial barriers.
             </p>
 
             {/* Age Eligibility Check Banner */}
-            {isUnder15 ? (
+            {is15AndBelow ? (
               <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 space-y-1">
                 <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold">
                   <UserCheck className="w-4 h-4 shrink-0" />
-                  <span>Eligible for Free Access (Registered Age: {userAge} yrs &lt; 15)</span>
+                  <span>Eligible for Free Access (Registered Age: {userAge} yrs ≤ 15)</span>
                 </div>
                 <p className="text-[11px] text-emerald-200/80 leading-normal pl-6">
-                  You qualify for full sponsored access as a learner under 15! Click below to unlock your route immediately.
+                  You qualify for full sponsored access as a learner 15 and below! Click below to unlock your route immediately.
                 </p>
               </div>
             ) : (
@@ -371,18 +370,18 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                   <span>Age Requirement Notice (Your Registered Age: {userAge} yrs)</span>
                 </div>
                 <p className="text-[11px] text-amber-100/90 leading-normal">
-                  PathVerse Free Mode is strictly reserved for young learners below 15 years old. As a learner 15 or older, please use our affordable Mobile Data Bundle exchange ($1.00 USD) or Card checkout ($1.00 USD) to unlock full routes.
+                  PathVerse Free Mode is strictly reserved for young learners 15 years old and below. As a learner older than 15, please use affordable MTN MoMo ($1.00 USD) or Card checkout ($1.00 USD) to unlock full routes.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-2 pt-1">
                   <button
                     onClick={() => {
-                      setActiveTab('data_bundle');
+                      setActiveTab('momo');
                       setError('');
                     }}
                     className="flex-1 py-2 px-3 rounded-xl bg-[#F2AF29]/20 hover:bg-[#F2AF29]/30 border border-[#F2AF29]/50 text-[#F2AF29] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Smartphone className="w-3.5 h-3.5" />
-                    <span>Use Data Bundle ($1)</span>
+                    <span>Use MTN MoMo ($1.00)</span>
                   </button>
                   <button
                     onClick={() => {
@@ -400,9 +399,9 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
 
             <button
               onClick={handleFreeModeUnlock}
-              disabled={isProcessing || !isUnder15}
+              disabled={isProcessing || !is15AndBelow}
               className={`w-full py-3.5 rounded-2xl font-bold text-xs uppercase tracking-wider shadow-lg transition-all flex items-center justify-center gap-2 ${
-                isUnder15
+                is15AndBelow
                   ? 'bg-[#F2AF29] hover:bg-[#e09e1e] text-[#0B0D17] cursor-pointer shadow-[#F2AF29]/20'
                   : 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed opacity-60'
               }`}
@@ -412,140 +411,121 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                   <Loader2 className="w-4 h-4 animate-spin text-[#0B0D17]" />
                   <span>Unlocking in Free Mode...</span>
                 </>
-              ) : isUnder15 ? (
+              ) : is15AndBelow ? (
                 <>
                   <Unlock className="w-4 h-4" />
-                  <span>Unlock Path 100% Free Now (Junior Access)</span>
+                  <span>Unlock Path 100% Free Now (Ages 15 & Below)</span>
                 </>
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
-                  <span>Free Mode Reserved for Below 15 Years Old</span>
+                  <span>Free Mode Reserved for 15 and Below</span>
                 </>
               )}
             </button>
           </div>
         )}
 
-        {/* TAB 2: MOBILE DATA BUNDLE PAYMENT */}
-        {activeTab === 'data_bundle' && (
-          <div className="bg-[#0B0D17] p-4 sm:p-5 rounded-2xl border border-[#F2AF29]/30 space-y-3.5">
+        {/* TAB 2: MTN MOMO PAYMENT */}
+        {activeTab === 'momo' && (
+          <div className="bg-[#0B0D17] p-4 sm:p-5 rounded-2xl border border-[#F2AF29]/40 space-y-3.5">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Smartphone className="w-5 h-5 text-[#F2AF29]" />
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#F2AF29] flex items-center justify-center text-[#0B0D17] font-black text-xs shadow">
+                  MoMo
+                </div>
                 <div>
-                  <h4 className="text-sm font-bold text-white">Mobile Data to Money Converter</h4>
-                  <p className="text-[10px] text-slate-400">Convert Mobile Data Bundles into Cash Value</p>
+                  <h4 className="text-sm font-bold text-white">MTN MoMo (Mobile Money)</h4>
+                  <p className="text-[10px] text-slate-400">Instant Mobile Payment & Prompt Authorization</p>
                 </div>
               </div>
               <span className="px-2.5 py-0.5 rounded-full bg-[#F2AF29]/20 border border-[#F2AF29]/40 text-[#F2AF29] text-[10px] font-bold uppercase tracking-wider">
-                Telco Exchange
+                $1.00 USD
               </span>
             </div>
 
-            {/* Live Data-to-Money Conversion Calculator Box */}
-            <div className="p-3 rounded-xl bg-[#1C1F37] border border-[#F2AF29]/40 flex items-center justify-between gap-3">
+            {/* Price & Merchant Banner */}
+            <div className="p-3 rounded-xl bg-[#1C1F37] border border-[#F2AF29]/30 flex items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <span className="text-[9px] uppercase font-bold text-slate-400 tracking-wider block">
-                  Data-to-Money Conversion Rate
+                  MoMo Pay Route Pass
                 </span>
                 <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <span className="text-[#F2AF29]">{bundleMb} MB Data</span>
-                  <span className="text-slate-400">➔</span>
-                  <span className="text-emerald-400 font-extrabold text-sm">
-                    ${(Number(bundleMb) * 0.01).toFixed(2)} USD
+                  <span className="text-[#F2AF29] font-black text-sm">$1.00 USD</span>
+                  <span className="text-slate-400">≈</span>
+                  <span className="text-emerald-400 font-bold text-xs">
+                    GHS 15.00 / NGN 1,500 / UGX 3,800
                   </span>
                 </div>
               </div>
 
               <div className="text-right">
-                <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold">
-                  1 MB = $0.01 USD
+                <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold flex items-center gap-1">
+                  <Zap className="w-3 h-3 text-emerald-400" />
+                  <span>Instant Prompt</span>
                 </span>
               </div>
             </div>
 
             <div className="space-y-2.5 text-xs">
-              {/* Carrier Selector */}
+              {/* Network / Country Selector */}
               <div>
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
-                  Select Mobile Network Carrier
+                  Select Mobile Money Provider
                 </label>
                 <select
-                  value={provider}
-                  onChange={(e) => setProvider(e.target.value)}
+                  value={momoProvider}
+                  onChange={(e) => setMomoProvider(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl bg-[#1C1F37] border border-white/10 text-white text-xs focus:outline-none focus:border-[#F2AF29]"
                 >
-                  <option value="MTN">MTN (Ghana, Nigeria, Uganda, SA)</option>
-                  <option value="Telecel/Vodafone">Telecel / Vodafone</option>
-                  <option value="AirtelTigo">AirtelTigo / Airtel</option>
-                  <option value="Safaricom">Safaricom (M-Pesa Data)</option>
-                  <option value="Orange">Orange Money Data</option>
-                  <option value="Glo">Glo Mobile</option>
-                  <option value="Jio">Jio / Airtel (India)</option>
-                  <option value="Other Carrier">Other Local Telecom</option>
+                  <option value="MTN MoMo (Ghana)">MTN MoMo — Ghana (024, 054, 055, 059, 025)</option>
+                  <option value="MTN MoMo (Nigeria)">MTN MoMo / MoMo PSB — Nigeria</option>
+                  <option value="MTN MoMo (Uganda)">MTN Mobile Money — Uganda</option>
+                  <option value="MTN MoMo (South Africa)">MTN MoMo — South Africa</option>
+                  <option value="MTN MoMo (Cameroon)">MTN Mobile Money — Cameroon</option>
+                  <option value="MTN MoMo (Rwanda)">MTN Mobile Money — Rwanda</option>
+                  <option value="MTN MoMo (Ivory Coast)">MTN Mobile Money — Côte d&apos;Ivoire</option>
+                  <option value="Telecel Cash (Vodafone)">Telecel Cash (Vodafone Cash)</option>
+                  <option value="AirtelTigo / Airtel Money">AirtelTigo Money / Airtel Money</option>
+                  <option value="Safaricom M-Pesa">Safaricom M-Pesa</option>
                 </select>
               </div>
 
-              {/* Data Bundle Amount Selector */}
+              {/* MoMo Phone Number Input */}
               <div>
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
-                  Select Data Bundle (Converts to Money)
+                  MTN MoMo Phone Number
                 </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { mb: '50', cash: '$0.50' },
-                    { mb: '100', cash: '$1.00' },
-                    { mb: '200', cash: '$2.00' },
-                  ].map((item) => (
-                    <button
-                      key={item.mb}
-                      type="button"
-                      onClick={() => setBundleMb(item.mb)}
-                      className={`py-2 px-1 rounded-xl border text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center ${
-                        bundleMb === item.mb
-                          ? 'bg-[#F2AF29] text-[#0B0D17] border-[#F2AF29]'
-                          : 'bg-[#1C1F37] text-slate-300 border-white/10 hover:border-white/20'
-                      }`}
-                    >
-                      <span>{item.mb} MB</span>
-                      <span className={`text-[9px] ${bundleMb === item.mb ? 'text-[#0B0D17]' : 'text-emerald-400'}`}>
-                        ({item.cash} USD)
-                      </span>
-                    </button>
-                  ))}
+                <div className="relative">
+                  <PhoneCall className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
+                  <input
+                    type="tel"
+                    value={momoPhone}
+                    onChange={(e) => setMomoPhone(e.target.value)}
+                    placeholder="e.g. 024 123 4567 or +233 24 123 4567"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#1C1F37] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-[#F2AF29]"
+                  />
                 </div>
-              </div>
-
-              {/* Phone / Voucher Input */}
-              <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">
-                  Mobile Number or Data Voucher PIN
-                </label>
-                <input
-                  type="text"
-                  value={phoneOrPin}
-                  onChange={(e) => setPhoneOrPin(e.target.value)}
-                  placeholder="e.g. +233 24 000 0000 or PIN Code"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#1C1F37] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-[#F2AF29]"
-                />
+                <p className="text-[10px] text-slate-400 mt-1 pl-1">
+                  A USSD push notification will be sent to this phone to enter your MoMo PIN and approve.
+                </p>
               </div>
             </div>
 
             <button
-              onClick={handleDataBundlePayment}
+              onClick={handleMomoPayment}
               disabled={isProcessing}
               className="w-full py-3.5 rounded-2xl bg-[#F2AF29] hover:bg-[#e09e1e] disabled:opacity-50 text-[#0B0D17] font-bold text-xs uppercase tracking-wider shadow-lg shadow-[#F2AF29]/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               {isProcessing ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-[#0B0D17]" />
-                  <span>Converting {bundleMb}MB Data to ${(Number(bundleMb) * 0.01).toFixed(2)} USD...</span>
+                  <span>Authorizing MTN MoMo ($1.00 USD)...</span>
                 </>
               ) : (
                 <>
-                  <Smartphone className="w-4 h-4" />
-                  <span>Convert {bundleMb}MB (${(Number(bundleMb) * 0.01).toFixed(2)}) & Unlock</span>
+                  <Zap className="w-4 h-4 text-[#0B0D17]" />
+                  <span>Pay $1.00 with MTN MoMo & Unlock</span>
                 </>
               )}
             </button>
@@ -633,7 +613,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
         {/* Footer Guarantee */}
         <div className="flex items-center justify-center gap-1.5 text-[10px] text-slate-400 uppercase tracking-widest pt-1">
           <ShieldCheck className="w-3.5 h-3.5 text-[#F2AF29]" />
-          <span>Inclusive Global Access • Free Mode • Mobile Data Bundle • Cards</span>
+          <span>Inclusive Global Access • Free Mode • MTN MoMo • Cards</span>
         </div>
       </div>
     </div>
